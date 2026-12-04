@@ -7,6 +7,9 @@ const assert = require('node:assert/strict');
 const Constants = require('../src/Constants.js');
 Object.assign(globalThis, Constants);
 
+// 予算配分とサマリ整形は RuleRunner.js の実装をそのまま利用する（GAS の共有グローバルを再現）。
+Object.assign(globalThis, require('../src/RuleRunner.js'));
+
 // 統合タスク（6.5）: archiveLabeledThreads は listUserLabelNames_ + expandRules_ も
 // 呼ぶ。expandRules_ は Config.js の実装をそのまま利用し、listUserLabelNames_ は
 // 各テストでスタブする（GmailApp 非依存に保つ）。

@@ -20,6 +20,10 @@
  * - `archiveRule_(rule, now, remaining, seenThreadIds)`（ArchiveService）: 1 ルール分を
  *   処理し `{ labelName, archivedCount, candidateCount }` を返す（6.8）。
  * - `MAX_THREADS_PER_RUN`（Constants）: 実行全体の処理上限。
+ * - `runRulesWithinBudget_(rules, totalBudget, runOne, hooks)`（RuleRunner）: 予算を公平配分しながら
+ *   各ルールを `runOne` で処理し、`{ remaining, archivedByRule, attempted, failed, errorCount }` を返す
+ *   純粋関数（5.1, 5.2）。失敗は `hooks.onError(rule, err)` でその場で通知する。
+ * - `formatRunSummary_(rules, runResult)`（RuleRunner）: 実行サマリの 1 行を組み立てる（5.4）。
  *
  * 失敗時の方針: GAS のトリガー失敗通知メールは例外送出時にしか送られないため、
  * 構成不備・ラベル一覧取得失敗はログ後に再 throw し、シート同期の失敗とルール単位のエラーは
@@ -40,9 +44,9 @@
  *    `syncFailed` なら return の代わりに throw する（6.1）。
  * 3. 1 件以上なら `listUserLabelNames_()` で全ラベル名を取得し（失敗時はログして
  *    再 throw）、`expandRules_(rules, labelNames)` で対象を子孫へ展開（6.1）。
- * 4. 残予算 `remaining` を `MAX_THREADS_PER_RUN` で初期化し、実行全体で 1 つの
- *    `seenThreadIds`（処理済みスレッド ID 集合、6.8）を生成して、予算を公平配分しながら
- *    各ルールを処理する（先頭ルールの滞留が後続ルールを毎回締め出さないように）。
+ * 4. 実行全体で 1 つの `seenThreadIds`（処理済みスレッド ID 集合、6.8）を生成し、
+ *    `runRulesWithinBudget_` で `MAX_THREADS_PER_RUN` を公平配分しながら各ルールを処理する
+ *    （先頭ルールの滞留が後続ルールを毎回締め出さないように）。
  *    - 1 巡目: 各ルールに `max(1, floor(remaining / 残ルール数))` を割り当てて
  *      `archiveRule_(rule, now, 割当, seenThreadIds)` を呼ぶ。使い切らなかった分は
  *      `remaining` に残り、後続ルールの割当へ自然に回る（5.1）。
@@ -51,7 +55,8 @@
  *    - `remaining <= 0` で以降をスキップ（実行全体の予算枯渇、次回持ち越し、5.1）。
  *    - ルール単位 try/catch でエラーを記録し次ルールへ継続（5.2）。エラーのルールは
  *      2 巡目の対象外。
- * 5. 実行サマリ（処理ルール数・ルール別件数・エラー数・残予算）を標準ログへ出力（5.4）。
+ * 5. 実行サマリ（処理ルール数・ルール別件数・エラー数・残予算）を `formatRunSummary_` で
+ *    組み立てて標準ログへ出力（5.4）。
  * 6. `syncFailed` またはルール単位のエラーが 1 件以上あれば、サマリ出力後に 1 回だけ throw する
  *    （失敗通知、6.1）。両方あればメッセージに原因を併記する。
  *
@@ -119,86 +124,29 @@ function archiveLabeledThreads() {
   }
   rules = expandRules_(rules, labelNames);
 
-  // 4. 残予算と実行全体で共有する処理済みスレッド ID 集合（6.8）を初期化し、予算を公平配分して処理。
-  let remaining = MAX_THREADS_PER_RUN;
+  // 4. 実行全体で共有する処理済みスレッド ID 集合（6.8）を生成し、予算を公平配分して処理（5.1）。
+  //    ルール単位のエラーは失敗した時点でログに出し、次ルールへ継続する（5.2）。
   const now = new Date();
   const seenThreadIds = new Set();
-  const archivedByRule = [];
-  const attempted = [];
-  const failed = [];
-  const hitShare = [];
-  let errorCount = 0;
-
-  // ルール i を budget 件までで処理し、結果を集計する。エラーは記録して継続（5.2）。
-  const runRule = (i, budget) => {
-    const rule = rules[i];
-    attempted[i] = true;
-    try {
-      const result = archiveRule_(rule, now, budget, seenThreadIds);
-      remaining -= result.archivedCount;
-      archivedByRule[i] = (archivedByRule[i] || 0) + result.archivedCount;
-      return result.archivedCount;
-    } catch (err) {
-      errorCount += 1;
-      failed[i] = true;
-      logLine_(
-        '⚠️ [エラー] ラベル「' +
-          rule.labelName +
-          '」の処理中にエラーが発生しました: ' +
-          errorMessage_(err)
-      );
-      return 0;
+  const runResult = runRulesWithinBudget_(
+    rules,
+    MAX_THREADS_PER_RUN,
+    (rule, i, budget) => archiveRule_(rule, now, budget, seenThreadIds),
+    {
+      onError: (rule, err) => {
+        logLine_(
+          '⚠️ [エラー] ラベル「' +
+            rule.labelName +
+            '」の処理中にエラーが発生しました: ' +
+            errorMessage_(err)
+        );
+      },
     }
-  };
-
-  // 1 巡目: 残予算 ÷ 残ルール数（最低 1）を割り当てる。余りは後続ルールへ回る（5.1）。
-  for (let i = 0; i < rules.length; i++) {
-    if (remaining <= 0) {
-      break;
-    }
-    const share = Math.max(1, Math.floor(remaining / (rules.length - i)));
-    hitShare[i] = runRule(i, share) >= share;
-  }
-
-  // 2 巡目: 割当を使い切ったルールへ、残った予算を順に全量渡す（5.1）。
-  for (let i = 0; i < rules.length; i++) {
-    if (remaining <= 0) {
-      break;
-    }
-    if (hitShare[i] && !failed[i]) {
-      runRule(i, remaining);
-    }
-  }
-
-  // ルール別件数（複数巡の合算）。予算枯渇で未着手のルールは含めない。
-  const perRule = [];
-  let processedCount = 0;
-  for (let i = 0; i < rules.length; i++) {
-    if (!attempted[i]) {
-      continue;
-    }
-    if (failed[i]) {
-      perRule.push('「' + rules[i].labelName + '」エラー');
-    } else {
-      processedCount += 1;
-      perRule.push('「' + rules[i].labelName + '」' + (archivedByRule[i] || 0) + '件');
-    }
-  }
+  );
+  const errorCount = runResult.errorCount;
 
   // 5. 実行サマリを標準ログへ出力（5.4）。
-  logLine_(
-    '📊 [サマリ] ルール ' +
-      rules.length +
-      '件中 処理成功 ' +
-      processedCount +
-      '件 / エラー ' +
-      errorCount +
-      '件 / 残り処理可能 ' +
-      remaining +
-      '件\n   └ ルール別: [' +
-      perRule.join(', ') +
-      ']'
-  );
+  logLine_(formatRunSummary_(rules, runResult));
 
   // 6. 同期失敗またはルール単位のエラーがあれば、全ルール処理・サマリ出力後に 1 回だけ throw
   //    （失敗通知、6.1）。両方あればメッセージに併記する。
