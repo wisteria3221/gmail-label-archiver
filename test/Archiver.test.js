@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 
 const Constants = require('../src/Constants.js');
 Object.assign(globalThis, Constants);
+Object.assign(globalThis, require('../src/Logging.js'));
 
 const {
   buildQuery_,

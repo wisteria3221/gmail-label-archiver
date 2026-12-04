@@ -15,7 +15,7 @@
 - **理由**: GAS V8 ランタイムでは `console.log` も `Logger.log` も同じ Cloud Logging（実行ログ）へ書き込まれる。両方を呼ぶと同一行が二重出力される。出力先を `console.log` 一本に絞ることで二重出力を防ぐ。
 - Node のテスト環境でも `console.log` は 1 回だけ出力されるため、GAS / Node 双方で挙動が揃う。
 
-直接 `console.log` を散在させず、専用のログ関数（`logLine_` / `logSummary_` など）を経由する。これらは `typeof console !== 'undefined' && console.log` をガードしてから出力する。
+直接 `console.log` を散在させず、専用のログ関数（`Logging.js` の `logLine_`、およびそれを使う `logSummary_` など）を経由する。`logLine_` は `typeof console !== 'undefined' && console.log` をガードしてから出力する。
 
 ```js
 function logLine_(line) {

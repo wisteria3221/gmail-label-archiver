@@ -4,7 +4,7 @@
  * Integration.test.js — 旧形式シートからの移行を通した結合テスト（tasks.md 5.1、要件 4.6, 5.4）。
  *
  * 他のテストは `<Source>.test.js` の 1 対 1 対応だが、このファイルは複数モジュール
- * （Constants → Config → Archiver → SheetSync → Main）をまたぐため、その規約から外して
+ * （Constants → Logging → Config → Archiver → SheetSync → Main）をまたぐため、その規約から外して
  * 独立したファイルにしている。
  *
  * GAS と同じく実際の src モジュールをすべて globalThis に載せて 1 つのグローバルスコープを
@@ -18,6 +18,7 @@ const assert = require('node:assert/strict');
 
 // GAS と同じ順で全 src を 1 つのグローバルスコープに載せる。
 Object.assign(globalThis, require('../src/Constants.js'));
+Object.assign(globalThis, require('../src/Logging.js'));
 Object.assign(globalThis, require('../src/Config.js'));
 Object.assign(globalThis, require('../src/Archiver.js'));
 Object.assign(globalThis, require('../src/SheetSync.js'));

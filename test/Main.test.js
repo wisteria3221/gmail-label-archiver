@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 
 const Constants = require('../src/Constants.js');
 Object.assign(globalThis, Constants);
+Object.assign(globalThis, require('../src/Logging.js'));
 
 // 予算配分とサマリ整形は RuleRunner.js の実装をそのまま利用する（GAS の共有グローバルを再現）。
 Object.assign(globalThis, require('../src/RuleRunner.js'));
