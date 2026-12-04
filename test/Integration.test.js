@@ -21,6 +21,7 @@ Object.assign(globalThis, require('../src/Constants.js'));
 Object.assign(globalThis, require('../src/Config.js'));
 Object.assign(globalThis, require('../src/Archiver.js'));
 Object.assign(globalThis, require('../src/SheetSync.js'));
+Object.assign(globalThis, require('../src/RuleRunner.js'));
 Object.assign(globalThis, require('../src/Main.js'));
 
 const MS_PER_DAY_TEST = 86400000;
