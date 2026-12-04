@@ -246,15 +246,15 @@ function ruleKey(rule) {
 }
 
 /**
- * 現行挙動の期待値を独立に求める: 手を付けない旧形式シートのコピーを readArchiveRules で
- * 読み、Gmail のラベル一覧で expandRules する（4.6）。
+ * 現行挙動の期待値を独立に求める: 手を付けない旧形式シートのコピーを readArchiveRules_ で
+ * 読み、Gmail のラベル一覧で expandRules_ する（4.6）。
  */
 function expectedRulesFromOldSheet() {
   const sheets = { untouched: new FakeSheet(OLD_SHEET) };
   installSheetServices(sheets, () => 'untouched');
-  const config = readArchiveRules();
+  const config = readArchiveRules_();
   assert.deepEqual(config.invalidLabels, [], '旧形式では無効行を警告しない');
-  return expandRules(config.rules, GMAIL_LABELS.slice()).map(ruleKey).sort();
+  return expandRules_(config.rules, GMAIL_LABELS.slice()).map(ruleKey).sort();
 }
 
 /** 期待するアーカイブ済みスレッド: いずれかの期待ルールのラベルを持ち、非スターで日数超過。 */
@@ -273,14 +273,14 @@ function expectedArchivedIds(ruleKeys) {
 }
 
 /**
- * archiveLabeledThreads を 1 回実行する。archiveRule は本物を呼びつつ、渡されたルールを記録する。
+ * archiveLabeledThreads を 1 回実行する。archiveRule_ は本物を呼びつつ、渡されたルールを記録する。
  * スレッドは毎回同じ初期状態から用意し、実行間でアーカイブ対象を比較できるようにする。
  */
 function runDaily() {
   const gmail = installGmail(GMAIL_LABELS, THREADS, Date.now());
-  const realArchiveRule = require('../src/Archiver.js').archiveRule;
+  const realArchiveRule = require('../src/Archiver.js').archiveRule_;
   const seenRules = [];
-  globalThis.archiveRule = (rule, now, remaining, seenThreadIds) => {
+  globalThis.archiveRule_ = (rule, now, remaining, seenThreadIds) => {
     const key = ruleKey(rule);
     if (!seenRules.includes(key)) seenRules.push(key);
     return realArchiveRule(rule, now, remaining, seenThreadIds);
@@ -292,7 +292,7 @@ function runDaily() {
     archiveLabeledThreads();
   } finally {
     console.log = origLog;
-    globalThis.archiveRule = realArchiveRule;
+    globalThis.archiveRule_ = realArchiveRule;
   }
   return {
     rules: seenRules.slice().sort(),

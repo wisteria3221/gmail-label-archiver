@@ -8,16 +8,16 @@
  * `syncLabels` は同期だけを手動で実行するエントリ（5.2）。
  *
  * 依存（GAS では同一グローバルスコープのグローバル）:
- * - `syncLabelSheet()`（SheetSync）: Gmail のラベル一覧を設定シートへ同期し（旧形式は移行）、
+ * - `syncLabelSheet_()`（SheetSync）: Gmail のラベル一覧を設定シートへ同期し（旧形式は移行）、
  *   `{ migrated, migratedCheckedCount, appendedCount, missingCount }` を返す／失敗で throw。
  *   日次実行の冒頭（5.1）と手動同期エントリ `syncLabels`（5.2）で呼ぶ。
- * - `readArchiveRules()`（ConfigService）: `{ rules, invalidLabels }`（ConfigReadResult）を
+ * - `readArchiveRules_()`（ConfigService）: `{ rules, invalidLabels }`（ConfigReadResult）を
  *   返す／構成不備で throw。`rules`（検証済み明示ルール配列）を処理し、`invalidLabels`
  *   （チェックありで保持日数が無効なラベル名）はスキップのログに使う（3.5）。
- * - `listUserLabelNames()`（ArchiveService）: Gmail の全ユーザーラベル名を返す（6.1）。
- * - `expandRules(rules, allLabelNames)`（ConfigService）: 明示ルールを親とみなし
+ * - `listUserLabelNames_()`（ArchiveService）: Gmail の全ユーザーラベル名を返す（6.1）。
+ * - `expandRules_(rules, allLabelNames)`（ConfigService）: 明示ルールを親とみなし
  *   配下の子孫ラベルへ展開した一意化済みルール配列を返す純粋関数（6.1）。
- * - `archiveRule(rule, now, remaining, seenThreadIds)`（ArchiveService）: 1 ルール分を
+ * - `archiveRule_(rule, now, remaining, seenThreadIds)`（ArchiveService）: 1 ルール分を
  *   処理し `{ labelName, archivedCount, candidateCount }` を返す（6.8）。
  * - `MAX_THREADS_PER_RUN`（Constants）: 実行全体の処理上限。
  *
@@ -29,22 +29,22 @@
 /**
  * トリガー／手動共通のアーカイブエントリ（引数なし、4.3）。
  *
- * 0. `syncLabelSheet()` でラベル一覧を設定シートへ同期する（5.1）。成功時は、移行したときだけ
+ * 0. `syncLabelSheet_()` でラベル一覧を設定シートへ同期する（5.1）。成功時は、移行したときだけ
  *    移行完了（4.7）、常に同期完了（5.3）をログに出す。失敗時はエラーをログに出して
  *    `syncFailed` を記録し、現在の設定のままアーカイブを続行する（6.1）。
- * 1. `readArchiveRules()` の戻り値から検証済みルール（`rules`）と無効行（`invalidLabels`）を
+ * 1. `readArchiveRules_()` の戻り値から検証済みルール（`rules`）と無効行（`invalidLabels`）を
  *    取得し、無効行はラベルごとに `ℹ️ [スキップ]` を 1 行出す（3.5）。構成不備（throw）は
  *    ログに記録してその場で再 throw する（トリガー失敗通知を発火させる、6.3, 6.4）。
  * 2. 明示ルール 0 件なら、ラベル取得・展開を行わず短絡終了（1.3, 3.8）。
- *    Gmail への往復を避けるため、`listUserLabelNames`/`expandRules` より前で抜ける。
+ *    Gmail への往復を避けるため、`listUserLabelNames_`/`expandRules_` より前で抜ける。
  *    `syncFailed` なら return の代わりに throw する（6.1）。
- * 3. 1 件以上なら `listUserLabelNames()` で全ラベル名を取得し（失敗時はログして
- *    再 throw）、`expandRules(rules, labelNames)` で対象を子孫へ展開（6.1）。
+ * 3. 1 件以上なら `listUserLabelNames_()` で全ラベル名を取得し（失敗時はログして
+ *    再 throw）、`expandRules_(rules, labelNames)` で対象を子孫へ展開（6.1）。
  * 4. 残予算 `remaining` を `MAX_THREADS_PER_RUN` で初期化し、実行全体で 1 つの
  *    `seenThreadIds`（処理済みスレッド ID 集合、6.8）を生成して、予算を公平配分しながら
  *    各ルールを処理する（先頭ルールの滞留が後続ルールを毎回締め出さないように）。
  *    - 1 巡目: 各ルールに `max(1, floor(remaining / 残ルール数))` を割り当てて
- *      `archiveRule(rule, now, 割当, seenThreadIds)` を呼ぶ。使い切らなかった分は
+ *      `archiveRule_(rule, now, 割当, seenThreadIds)` を呼ぶ。使い切らなかった分は
  *      `remaining` に残り、後続ルールの割当へ自然に回る（5.1）。
  *    - 2 巡目: 割当を使い切った（滞留が残っている可能性がある）ルールに、残った
  *      `remaining` を順に全量渡す。1 巡目でアーカイブ済みのスレッドは共有集合で除外（6.8）。
@@ -62,12 +62,12 @@ function archiveLabeledThreads() {
   // 0. ラベル一覧をシートへ同期する（5.1）。失敗してもアーカイブは続行し、終了時に throw する（6.1）。
   let syncFailed = false;
   try {
-    logSyncResult(syncLabelSheet());
+    logSyncResult_(syncLabelSheet_());
   } catch (err) {
     syncFailed = true;
-    logLine(
+    logLine_(
       '⚠️ [エラー] ラベル一覧の同期に失敗しました。現在の設定でアーカイブを続行し、終了時にエラーとして通知します: ' +
-        errorMessage(err)
+        errorMessage_(err)
     );
   }
 
@@ -75,20 +75,20 @@ function archiveLabeledThreads() {
   let rules;
   let invalidLabels;
   try {
-    const config = readArchiveRules();
+    const config = readArchiveRules_();
     rules = config.rules;
     invalidLabels = config.invalidLabels || [];
   } catch (err) {
-    logLine(
+    logLine_(
       '⚠️ [エラー] 設定の読み取りに失敗したため処理を中止しました（設定内容を確認してください）: ' +
-        errorMessage(err)
+        errorMessage_(err)
     );
     throw err;
   }
 
   // チェックありで保持日数が無効な行は、ラベルごとに 1 行ログしてスキップする（3.5、throw しない）。
   for (let i = 0; i < invalidLabels.length; i++) {
-    logLine(
+    logLine_(
       'ℹ️ [スキップ] ラベル「' +
         invalidLabels[i] +
         '」は対象にチェックがありますが、保持日数が無効なためスキップしました（正の整数を入力してください）。'
@@ -98,9 +98,9 @@ function archiveLabeledThreads() {
   // 2. 明示ルール 0 件 → ラベル取得・展開を行わず短絡終了（1.3, 3.8、Gmail 往復なし）。
   //    同期に失敗していた場合は、return の代わりに throw して失敗通知を発火させる（6.1）。
   if (!rules || rules.length === 0) {
-    logLine('ℹ️ [スキップ] 対象のルールが無いため、処理を実行しませんでした。');
+    logLine_('ℹ️ [スキップ] 対象のルールが無いため、処理を実行しませんでした。');
     if (syncFailed) {
-      throw new Error(buildFailureMessage(true, 0));
+      throw new Error(buildFailureMessage_(true, 0));
     }
     return;
   }
@@ -109,15 +109,15 @@ function archiveLabeledThreads() {
   //    ラベル取得失敗はログして再 throw（失敗通知）。
   let labelNames;
   try {
-    labelNames = listUserLabelNames();
+    labelNames = listUserLabelNames_();
   } catch (err) {
-    logLine(
+    logLine_(
       '⚠️ [エラー] ラベル一覧の取得に失敗したため処理を中止しました: ' +
-        errorMessage(err)
+        errorMessage_(err)
     );
     throw err;
   }
-  rules = expandRules(rules, labelNames);
+  rules = expandRules_(rules, labelNames);
 
   // 4. 残予算と実行全体で共有する処理済みスレッド ID 集合（6.8）を初期化し、予算を公平配分して処理。
   let remaining = MAX_THREADS_PER_RUN;
@@ -134,18 +134,18 @@ function archiveLabeledThreads() {
     const rule = rules[i];
     attempted[i] = true;
     try {
-      const result = archiveRule(rule, now, budget, seenThreadIds);
+      const result = archiveRule_(rule, now, budget, seenThreadIds);
       remaining -= result.archivedCount;
       archivedByRule[i] = (archivedByRule[i] || 0) + result.archivedCount;
       return result.archivedCount;
     } catch (err) {
       errorCount += 1;
       failed[i] = true;
-      logLine(
+      logLine_(
         '⚠️ [エラー] ラベル「' +
           rule.labelName +
           '」の処理中にエラーが発生しました: ' +
-          errorMessage(err)
+          errorMessage_(err)
       );
       return 0;
     }
@@ -186,7 +186,7 @@ function archiveLabeledThreads() {
   }
 
   // 5. 実行サマリを標準ログへ出力（5.4）。
-  logLine(
+  logLine_(
     '📊 [サマリ] ルール ' +
       rules.length +
       '件中 処理成功 ' +
@@ -203,30 +203,30 @@ function archiveLabeledThreads() {
   // 6. 同期失敗またはルール単位のエラーがあれば、全ルール処理・サマリ出力後に 1 回だけ throw
   //    （失敗通知、6.1）。両方あればメッセージに併記する。
   if (syncFailed || errorCount > 0) {
-    throw new Error(buildFailureMessage(syncFailed, errorCount));
+    throw new Error(buildFailureMessage_(syncFailed, errorCount));
   }
 }
 
 /**
  * 手動で同期だけを実行するエントリ（引数なし、5.2）。GAS エディタから直接実行する。
  *
- * `syncLabelSheet()` でラベル一覧を設定シートへ同期し、成功したら日次実行と同じ
+ * `syncLabelSheet_()` でラベル一覧を設定シートへ同期し、成功したら日次実行と同じ
  * 移行完了（移行したときだけ、4.7）・同期完了（5.3）のログを出す。アーカイブ処理
- *（`readArchiveRules` / `listUserLabelNames` / `archiveRule`）は呼ばない（5.2）。
+ *（`readArchiveRules_` / `listUserLabelNames_` / `archiveRule_`）は呼ばない（5.2）。
  * 失敗したら `⚠️ [エラー]` を 1 行出して元の例外を再 throw し、実行を失敗として終える（6.2）。
  *
  * @returns {void}
- * @throws {Error} 同期に失敗した場合（`syncLabelSheet` の例外をそのまま再 throw）
+ * @throws {Error} 同期に失敗した場合（`syncLabelSheet_` の例外をそのまま再 throw）
  */
 function syncLabels() {
   let result;
   try {
-    result = syncLabelSheet();
+    result = syncLabelSheet_();
   } catch (err) {
-    logLine('⚠️ [エラー] ラベル一覧の同期に失敗しました: ' + errorMessage(err));
+    logLine_('⚠️ [エラー] ラベル一覧の同期に失敗しました: ' + errorMessage_(err));
     throw err;
   }
-  logSyncResult(result);
+  logSyncResult_(result);
 }
 
 /**
@@ -235,15 +235,15 @@ function syncLabels() {
  *
  * @param {{migrated: boolean, migratedCheckedCount: number, appendedCount: number, missingCount: number}} result
  */
-function logSyncResult(result) {
+function logSyncResult_(result) {
   if (result.migrated) {
-    logLine(
+    logLine_(
       '✅ [移行完了] 設定シートを新しい形式に移行しました: 対象にチェック ' +
         result.migratedCheckedCount +
         '件'
     );
   }
-  logLine(
+  logLine_(
     '✅ [同期完了] ラベル一覧を同期しました: 追加 ' +
       result.appendedCount +
       '件 / Gmail に存在しない ' +
@@ -260,7 +260,7 @@ function logSyncResult(result) {
  * @param {number} errorCount
  * @returns {string}
  */
-function buildFailureMessage(syncFailed, errorCount) {
+function buildFailureMessage_(syncFailed, errorCount) {
   const ruleMessage = errorCount + '件のルールでエラーが発生しました（詳細は実行ログを参照）。';
   if (syncFailed && errorCount > 0) {
     return 'ラベル一覧の同期に失敗しました / ' + ruleMessage;
@@ -320,7 +320,7 @@ function removeAllTriggers() {
  *
  * @param {string} line
  */
-function logLine(line) {
+function logLine_(line) {
   if (typeof console !== 'undefined' && console.log) {
     console.log(line);
   }
@@ -332,7 +332,7 @@ function logLine(line) {
  * @param {*} err
  * @returns {string}
  */
-function errorMessage(err) {
+function errorMessage_(err) {
   if (err && typeof err.message === 'string') {
     return err.message;
   }

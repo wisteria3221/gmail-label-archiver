@@ -7,11 +7,11 @@ const assert = require('node:assert/strict');
 const Constants = require('../src/Constants.js');
 Object.assign(globalThis, Constants);
 
-// 統合タスク（6.5）: archiveLabeledThreads は listUserLabelNames + expandRules も
-// 呼ぶ。expandRules は Config.js の実装をそのまま利用し、listUserLabelNames は
+// 統合タスク（6.5）: archiveLabeledThreads は listUserLabelNames_ + expandRules_ も
+// 呼ぶ。expandRules_ は Config.js の実装をそのまま利用し、listUserLabelNames_ は
 // 各テストでスタブする（GmailApp 非依存に保つ）。
-const { expandRules } = require('../src/Config.js');
-globalThis.expandRules = expandRules;
+const { expandRules_ } = require('../src/Config.js');
+globalThis.expandRules_ = expandRules_;
 
 const {
   archiveLabeledThreads,
@@ -21,50 +21,50 @@ const {
 } = require('../src/Main.js');
 
 /**
- * 各テストで globalThis 上の readArchiveRules / archiveRule / listUserLabelNames /
- * syncLabelSheet を差し替える。console.log / Logger を残さないよう、テスト後にクリーンアップする。
- * expandRules は実装（Config.js）を共有するため削除しない。
+ * 各テストで globalThis 上の readArchiveRules_ / archiveRule_ / listUserLabelNames_ /
+ * syncLabelSheet_ を差し替える。console.log / Logger を残さないよう、テスト後にクリーンアップする。
+ * expandRules_ は実装（Config.js）を共有するため削除しない。
  */
 function cleanup() {
-  delete globalThis.syncLabelSheet;
-  delete globalThis.readArchiveRules;
-  delete globalThis.archiveRule;
-  delete globalThis.listUserLabelNames;
+  delete globalThis.syncLabelSheet_;
+  delete globalThis.readArchiveRules_;
+  delete globalThis.archiveRule_;
+  delete globalThis.listUserLabelNames_;
   delete globalThis.Logger;
 }
 
-/** 成功する syncLabelSheet の既定スタブ（移行なし、追加 0 件 / 不在 0 件）。 */
+/** 成功する syncLabelSheet_ の既定スタブ（移行なし、追加 0 件 / 不在 0 件）。 */
 function defaultSyncResult() {
   return { migrated: false, migratedCheckedCount: 0, appendedCount: 0, missingCount: 0 };
 }
 
-// 5.1: archiveLabeledThreads は冒頭で syncLabelSheet を呼ぶ。全テストに成功する既定スタブを置き、
+// 5.1: archiveLabeledThreads は冒頭で syncLabelSheet_ を呼ぶ。全テストに成功する既定スタブを置き、
 // 同期の振る舞いを検証するテストだけが個別に差し替える（cleanup() で削除）。
 beforeEach(() => {
-  globalThis.syncLabelSheet = () => defaultSyncResult();
+  globalThis.syncLabelSheet_ = () => defaultSyncResult();
 });
 
 // --- 1.3: 有効ルール 0 件 → 何もせず正常終了 ---
 
-test('empty rules: archiveRule and listUserLabelNames are never called, returns without throwing (1.3)', () => {
+test('empty rules: archiveRule_ and listUserLabelNames_ are never called, returns without throwing (1.3)', () => {
   let archiveCalls = 0;
   let labelListCalls = 0;
-  globalThis.readArchiveRules = () => ({ rules: [], invalidLabels: [] });
-  globalThis.listUserLabelNames = () => {
+  globalThis.readArchiveRules_ = () => ({ rules: [], invalidLabels: [] });
+  globalThis.listUserLabelNames_ = () => {
     labelListCalls += 1;
     return [];
   };
-  globalThis.archiveRule = () => {
+  globalThis.archiveRule_ = () => {
     archiveCalls += 1;
     return { labelName: 'x', archivedCount: 0, candidateCount: 0 };
   };
 
   assert.doesNotThrow(() => archiveLabeledThreads());
-  assert.equal(archiveCalls, 0, 'archiveRule must not be called when there are no rules');
+  assert.equal(archiveCalls, 0, 'archiveRule_ must not be called when there are no rules');
   assert.equal(
     labelListCalls,
     0,
-    'listUserLabelNames must NOT be called when there are 0 explicit rules (short-circuit, no Gmail round trip)'
+    'listUserLabelNames_ must NOT be called when there are 0 explicit rules (short-circuit, no Gmail round trip)'
   );
 
   cleanup();
@@ -73,13 +73,13 @@ test('empty rules: archiveRule and listUserLabelNames are never called, returns 
 // --- 5.1: 予算の公平配分（各ルールに残予算 ÷ 残ルール数、余りは後続・2 巡目へ） ---
 
 /**
- * 各ラベルの滞留件数 backlog を持つ archiveRule スタブを設置する。
+ * 各ラベルの滞留件数 backlog を持つ archiveRule_ スタブを設置する。
  * 渡された予算 remaining の範囲で滞留を消化し、呼び出し履歴を calls に記録する。
  */
 function installBacklogArchiveRule(backlog) {
   const calls = [];
   const left = Object.assign({}, backlog);
-  globalThis.archiveRule = (rule, now, remaining) => {
+  globalThis.archiveRule_ = (rule, now, remaining) => {
     assert.ok(now instanceof Date, 'now must be a Date');
     const archived = Math.min(left[rule.labelName], remaining);
     left[rule.labelName] -= archived;
@@ -90,11 +90,11 @@ function installBacklogArchiveRule(backlog) {
 }
 
 function setRules(names) {
-  globalThis.readArchiveRules = () => ({
+  globalThis.readArchiveRules_ = () => ({
     rules: names.map((n) => ({ labelName: n, retentionDays: 30 })),
     invalidLabels: [],
   });
-  globalThis.listUserLabelNames = () => names.slice();
+  globalThis.listUserLabelNames_ = () => names.slice();
 }
 
 test('fair share: every rule gets an equal share when all have large backlogs (5.1)', () => {
@@ -203,9 +203,9 @@ test('per-rule error: subsequent rule still processed, then throws for failure n
   ];
   const calledLabels = [];
 
-  globalThis.readArchiveRules = () => ({ rules, invalidLabels: [] });
-  globalThis.listUserLabelNames = () => ['A', 'B', 'C'];
-  globalThis.archiveRule = (rule) => {
+  globalThis.readArchiveRules_ = () => ({ rules, invalidLabels: [] });
+  globalThis.listUserLabelNames_ = () => ['A', 'B', 'C'];
+  globalThis.archiveRule_ = (rule) => {
     calledLabels.push(rule.labelName);
     if (rule.labelName === 'B') {
       throw new Error('boom for B');
@@ -239,9 +239,9 @@ test('expansion wired: descendant labels are expanded and processed (6.1)', () =
   const rules = [{ labelName: 'Work', retentionDays: 30 }];
   const calledLabels = [];
 
-  globalThis.readArchiveRules = () => ({ rules, invalidLabels: [] });
-  globalThis.listUserLabelNames = () => ['Work', 'Work/Project', 'Unrelated'];
-  globalThis.archiveRule = (rule) => {
+  globalThis.readArchiveRules_ = () => ({ rules, invalidLabels: [] });
+  globalThis.listUserLabelNames_ = () => ['Work', 'Work/Project', 'Unrelated'];
+  globalThis.archiveRule_ = (rule) => {
     calledLabels.push(rule.labelName);
     return { labelName: rule.labelName, archivedCount: 0, candidateCount: 0 };
   };
@@ -265,50 +265,50 @@ test('expansion wired: descendant labels are expanded and processed (6.1)', () =
   cleanup();
 });
 
-// --- 6.8: 実行全体で 1 つの seenThreadIds Set を全 archiveRule 呼び出しへ共有 ---
+// --- 6.8: 実行全体で 1 つの seenThreadIds Set を全 archiveRule_ 呼び出しへ共有 ---
 
-test('seenThreadIds shared: same Set instance passed to every archiveRule call (6.8)', () => {
+test('seenThreadIds shared: same Set instance passed to every archiveRule_ call (6.8)', () => {
   const rules = [
     { labelName: 'Work', retentionDays: 30 },
     { labelName: 'Home', retentionDays: 30 },
   ];
   const seenArgs = [];
 
-  globalThis.readArchiveRules = () => ({ rules, invalidLabels: [] });
+  globalThis.readArchiveRules_ = () => ({ rules, invalidLabels: [] });
   // Work には子孫が 1 つあり、合計 3 ルールへ展開される。
-  globalThis.listUserLabelNames = () => ['Work', 'Work/Sub', 'Home'];
-  globalThis.archiveRule = (rule, now, remaining, seenThreadIds) => {
+  globalThis.listUserLabelNames_ = () => ['Work', 'Work/Sub', 'Home'];
+  globalThis.archiveRule_ = (rule, now, remaining, seenThreadIds) => {
     seenArgs.push(seenThreadIds);
     return { labelName: rule.labelName, archivedCount: 0, candidateCount: 0 };
   };
 
   archiveLabeledThreads();
 
-  assert.equal(seenArgs.length, 3, 'archiveRule called once per expanded rule');
+  assert.equal(seenArgs.length, 3, 'archiveRule_ called once per expanded rule');
   assert.ok(seenArgs[0] instanceof Set, '4th arg must be a Set');
   for (let i = 1; i < seenArgs.length; i++) {
     assert.strictEqual(
       seenArgs[i],
       seenArgs[0],
-      'every archiveRule call must receive the SAME Set instance (6.8)'
+      'every archiveRule_ call must receive the SAME Set instance (6.8)'
     );
   }
 
   cleanup();
 });
 
-// --- ラベル取得失敗 → ログして throw（失敗通知、archiveRule 未呼び出し） ---
+// --- ラベル取得失敗 → ログして throw（失敗通知、archiveRule_ 未呼び出し） ---
 
-test('listUserLabelNames failure: archiveLabeledThreads throws, archiveRule never called', () => {
+test('listUserLabelNames_ failure: archiveLabeledThreads throws, archiveRule_ never called', () => {
   let archiveCalls = 0;
-  globalThis.readArchiveRules = () => ({
+  globalThis.readArchiveRules_ = () => ({
     rules: [{ labelName: 'Work', retentionDays: 30 }],
     invalidLabels: [],
   });
-  globalThis.listUserLabelNames = () => {
+  globalThis.listUserLabelNames_ = () => {
     throw new Error('Gmail label fetch failed');
   };
-  globalThis.archiveRule = () => {
+  globalThis.archiveRule_ = () => {
     archiveCalls += 1;
     return { labelName: 'x', archivedCount: 0, candidateCount: 0 };
   };
@@ -317,44 +317,44 @@ test('listUserLabelNames failure: archiveLabeledThreads throws, archiveRule neve
   assert.equal(
     archiveCalls,
     0,
-    'archiveRule must not run when label fetch fails'
+    'archiveRule_ must not run when label fetch fails'
   );
 
   cleanup();
 });
 
-// --- Error Strategy（構成不備）: readArchiveRules が throw → ログして再 throw（失敗通知） ---
+// --- Error Strategy（構成不備）: readArchiveRules_ が throw → ログして再 throw（失敗通知） ---
 
-test('config error: readArchiveRules throws → archiveLabeledThreads rethrows, archiveRule never called', () => {
+test('config error: readArchiveRules_ throws → archiveLabeledThreads rethrows, archiveRule_ never called', () => {
   let archiveCalls = 0;
-  globalThis.readArchiveRules = () => {
+  globalThis.readArchiveRules_ = () => {
     throw new Error('missing CONFIG_SPREADSHEET_ID');
   };
-  globalThis.archiveRule = () => {
+  globalThis.archiveRule_ = () => {
     archiveCalls += 1;
     return { labelName: 'x', archivedCount: 0, candidateCount: 0 };
   };
 
   assert.throws(() => archiveLabeledThreads(), /missing CONFIG_SPREADSHEET_ID/);
-  assert.equal(archiveCalls, 0, 'archiveRule must not run when config read fails');
+  assert.equal(archiveCalls, 0, 'archiveRule_ must not run when config read fails');
 
   cleanup();
 });
 
 // --- label-sheet-sync: 日次実行冒頭の同期と、同期失敗・無効行のログ／通知（5.1, 6.1, 3.5, 4.7, 5.3, 3.8） ---
 
-test('sync step: syncLabelSheet is called before readArchiveRules (5.1)', () => {
+test('sync step: syncLabelSheet_ is called before readArchiveRules_ (5.1)', () => {
   const order = [];
-  globalThis.syncLabelSheet = () => {
+  globalThis.syncLabelSheet_ = () => {
     order.push('sync');
     return defaultSyncResult();
   };
-  globalThis.readArchiveRules = () => {
+  globalThis.readArchiveRules_ = () => {
     order.push('read');
     return { rules: [{ labelName: 'A', retentionDays: 30 }], invalidLabels: [] };
   };
-  globalThis.listUserLabelNames = () => ['A'];
-  globalThis.archiveRule = (rule) => ({ labelName: rule.labelName, archivedCount: 0, candidateCount: 0 });
+  globalThis.listUserLabelNames_ = () => ['A'];
+  globalThis.archiveRule_ = (rule) => ({ labelName: rule.labelName, archivedCount: 0, candidateCount: 0 });
 
   const log = captureLog();
   try {
@@ -368,15 +368,15 @@ test('sync step: syncLabelSheet is called before readArchiveRules (5.1)', () => 
 
 test('sync failure: archive and summary still run, then throws once (6.1)', () => {
   const calledLabels = [];
-  globalThis.syncLabelSheet = () => {
+  globalThis.syncLabelSheet_ = () => {
     throw new Error('lock timeout');
   };
-  globalThis.readArchiveRules = () => ({
+  globalThis.readArchiveRules_ = () => ({
     rules: [{ labelName: 'A', retentionDays: 30 }],
     invalidLabels: [],
   });
-  globalThis.listUserLabelNames = () => ['A'];
-  globalThis.archiveRule = (rule) => {
+  globalThis.listUserLabelNames_ = () => ['A'];
+  globalThis.archiveRule_ = (rule) => {
     calledLabels.push(rule.labelName);
     return { labelName: rule.labelName, archivedCount: 1, candidateCount: 1 };
   };
@@ -405,15 +405,15 @@ test('sync failure: archive and summary still run, then throws once (6.1)', () =
 
 test('sync failure with 0 rules: throws instead of returning (3.8, 6.1)', () => {
   let labelListCalls = 0;
-  globalThis.syncLabelSheet = () => {
+  globalThis.syncLabelSheet_ = () => {
     throw new Error('Gmail down');
   };
-  globalThis.readArchiveRules = () => ({ rules: [], invalidLabels: [] });
-  globalThis.listUserLabelNames = () => {
+  globalThis.readArchiveRules_ = () => ({ rules: [], invalidLabels: [] });
+  globalThis.listUserLabelNames_ = () => {
     labelListCalls += 1;
     return [];
   };
-  globalThis.archiveRule = () => {
+  globalThis.archiveRule_ = () => {
     throw new Error('must not be called');
   };
 
@@ -423,16 +423,16 @@ test('sync failure with 0 rules: throws instead of returning (3.8, 6.1)', () => 
   } finally {
     log.restore();
   }
-  assert.equal(labelListCalls, 0, '0-rule short-circuit still skips listUserLabelNames');
+  assert.equal(labelListCalls, 0, '0-rule short-circuit still skips listUserLabelNames_');
   assert.ok(log.lines.some((l) => l.startsWith('ℹ️ [スキップ] 対象のルールが無いため')));
   cleanup();
 });
 
 test('sync failure + rule errors: a single throw mentions both causes (6.1, 5.2)', () => {
-  globalThis.syncLabelSheet = () => {
+  globalThis.syncLabelSheet_ = () => {
     throw new Error('write failed');
   };
-  globalThis.readArchiveRules = () => ({
+  globalThis.readArchiveRules_ = () => ({
     rules: [
       { labelName: 'A', retentionDays: 30 },
       { labelName: 'B', retentionDays: 30 },
@@ -440,8 +440,8 @@ test('sync failure + rule errors: a single throw mentions both causes (6.1, 5.2)
     ],
     invalidLabels: [],
   });
-  globalThis.listUserLabelNames = () => ['A', 'B', 'C'];
-  globalThis.archiveRule = (rule) => {
+  globalThis.listUserLabelNames_ = () => ['A', 'B', 'C'];
+  globalThis.archiveRule_ = (rule) => {
     if (rule.labelName !== 'B') {
       throw new Error('boom ' + rule.labelName);
     }
@@ -468,12 +468,12 @@ test('sync failure + rule errors: a single throw mentions both causes (6.1, 5.2)
 });
 
 test('rule errors only: message keeps the existing wording (5.2)', () => {
-  globalThis.readArchiveRules = () => ({
+  globalThis.readArchiveRules_ = () => ({
     rules: [{ labelName: 'A', retentionDays: 30 }],
     invalidLabels: [],
   });
-  globalThis.listUserLabelNames = () => ['A'];
-  globalThis.archiveRule = () => {
+  globalThis.listUserLabelNames_ = () => ['A'];
+  globalThis.archiveRule_ = () => {
     throw new Error('boom');
   };
 
@@ -493,12 +493,12 @@ test('rule errors only: message keeps the existing wording (5.2)', () => {
 });
 
 test('invalidLabels: one ℹ️ skip line per label, without throwing (3.5)', () => {
-  globalThis.readArchiveRules = () => ({
+  globalThis.readArchiveRules_ = () => ({
     rules: [{ labelName: 'A', retentionDays: 30 }],
     invalidLabels: ['X', 'Work/Y'],
   });
-  globalThis.listUserLabelNames = () => ['A', 'X', 'Work/Y'];
-  globalThis.archiveRule = (rule) => ({ labelName: rule.labelName, archivedCount: 0, candidateCount: 0 });
+  globalThis.listUserLabelNames_ = () => ['A', 'X', 'Work/Y'];
+  globalThis.archiveRule_ = (rule) => ({ labelName: rule.labelName, archivedCount: 0, candidateCount: 0 });
 
   const log = captureLog();
   try {
@@ -515,9 +515,9 @@ test('invalidLabels: one ℹ️ skip line per label, without throwing (3.5)', ()
 });
 
 test('invalidLabels are logged even when there are 0 rules (3.5, 3.8)', () => {
-  globalThis.readArchiveRules = () => ({ rules: [], invalidLabels: ['X'] });
-  globalThis.listUserLabelNames = () => [];
-  globalThis.archiveRule = () => {
+  globalThis.readArchiveRules_ = () => ({ rules: [], invalidLabels: ['X'] });
+  globalThis.listUserLabelNames_ = () => [];
+  globalThis.archiveRule_ = () => {
     throw new Error('must not be called');
   };
 
@@ -535,13 +535,13 @@ test('invalidLabels are logged even when there are 0 rules (3.5, 3.8)', () => {
 });
 
 test('sync success without migration: logs 同期完了 once and no 移行完了 (5.3, 4.7)', () => {
-  globalThis.syncLabelSheet = () => ({
+  globalThis.syncLabelSheet_ = () => ({
     migrated: false,
     migratedCheckedCount: 0,
     appendedCount: 3,
     missingCount: 1,
   });
-  globalThis.readArchiveRules = () => ({ rules: [], invalidLabels: [] });
+  globalThis.readArchiveRules_ = () => ({ rules: [], invalidLabels: [] });
 
   const log = captureLog();
   try {
@@ -558,13 +558,13 @@ test('sync success without migration: logs 同期完了 once and no 移行完了
 });
 
 test('sync success with migration: logs 移行完了 then 同期完了, once each (4.7, 5.3)', () => {
-  globalThis.syncLabelSheet = () => ({
+  globalThis.syncLabelSheet_ = () => ({
     migrated: true,
     migratedCheckedCount: 5,
     appendedCount: 0,
     missingCount: 0,
   });
-  globalThis.readArchiveRules = () => ({ rules: [], invalidLabels: [] });
+  globalThis.readArchiveRules_ = () => ({ rules: [], invalidLabels: [] });
 
   const log = captureLog();
   try {
@@ -582,13 +582,13 @@ test('sync success with migration: logs 移行完了 then 同期完了, once eac
 
 test('config error after sync failure: config error is rethrown immediately (6.3, 6.4)', () => {
   let archiveCalls = 0;
-  globalThis.syncLabelSheet = () => {
+  globalThis.syncLabelSheet_ = () => {
     throw new Error('sheet missing');
   };
-  globalThis.readArchiveRules = () => {
+  globalThis.readArchiveRules_ = () => {
     throw new Error('missing CONFIG_SPREADSHEET_ID');
   };
-  globalThis.archiveRule = () => {
+  globalThis.archiveRule_ = () => {
     archiveCalls += 1;
     return { labelName: 'x', archivedCount: 0, candidateCount: 0 };
   };
@@ -607,17 +607,17 @@ test('config error after sync failure: config error is rethrown immediately (6.3
 
 /** アーカイブ側の関数が呼ばれたら回数を数えるスタブを置く（5.2 の検証用）。 */
 function installArchiveSpies() {
-  const calls = { readArchiveRules: 0, listUserLabelNames: 0, archiveRule: 0 };
-  globalThis.readArchiveRules = () => {
-    calls.readArchiveRules += 1;
+  const calls = { readArchiveRules_: 0, listUserLabelNames_: 0, archiveRule_: 0 };
+  globalThis.readArchiveRules_ = () => {
+    calls.readArchiveRules_ += 1;
     return { rules: [{ labelName: 'A', retentionDays: 30 }], invalidLabels: [] };
   };
-  globalThis.listUserLabelNames = () => {
-    calls.listUserLabelNames += 1;
+  globalThis.listUserLabelNames_ = () => {
+    calls.listUserLabelNames_ += 1;
     return ['A'];
   };
-  globalThis.archiveRule = () => {
-    calls.archiveRule += 1;
+  globalThis.archiveRule_ = () => {
+    calls.archiveRule_ += 1;
     return { labelName: 'A', archivedCount: 0, candidateCount: 0 };
   };
   return calls;
@@ -630,7 +630,7 @@ test('syncLabels is exported and takes no arguments (GAS global entry)', () => {
 
 test('syncLabels: runs sync only, never calls archive functions (5.2)', () => {
   let syncCalls = 0;
-  globalThis.syncLabelSheet = () => {
+  globalThis.syncLabelSheet_ = () => {
     syncCalls += 1;
     return defaultSyncResult();
   };
@@ -643,13 +643,13 @@ test('syncLabels: runs sync only, never calls archive functions (5.2)', () => {
     log.restore();
   }
   assert.equal(syncCalls, 1);
-  assert.deepEqual(calls, { readArchiveRules: 0, listUserLabelNames: 0, archiveRule: 0 });
+  assert.deepEqual(calls, { readArchiveRules_: 0, listUserLabelNames_: 0, archiveRule_: 0 });
   assert.ok(!log.lines.some((l) => l.startsWith('📊 [サマリ]')), 'no archive summary in manual sync');
   cleanup();
 });
 
 test('syncLabels success: logs exactly one 同期完了 line and no 移行完了 (5.3, 6.5)', () => {
-  globalThis.syncLabelSheet = () => ({
+  globalThis.syncLabelSheet_ = () => ({
     migrated: false,
     migratedCheckedCount: 0,
     appendedCount: 2,
@@ -667,7 +667,7 @@ test('syncLabels success: logs exactly one 同期完了 line and no 移行完了
 });
 
 test('syncLabels success with migration: logs 移行完了 then 同期完了 (4.7, 5.3)', () => {
-  globalThis.syncLabelSheet = () => ({
+  globalThis.syncLabelSheet_ = () => ({
     migrated: true,
     migratedCheckedCount: 3,
     appendedCount: 1,
@@ -689,7 +689,7 @@ test('syncLabels success with migration: logs 移行完了 then 同期完了 (4.
 
 test('syncLabels failure: logs the ⚠️ line once, then rethrows the original error (6.2)', () => {
   const original = new Error('lock timeout');
-  globalThis.syncLabelSheet = () => {
+  globalThis.syncLabelSheet_ = () => {
     throw original;
   };
   const calls = installArchiveSpies();
@@ -705,7 +705,7 @@ test('syncLabels failure: logs the ⚠️ line once, then rethrows the original 
   }
   assert.equal(thrown, original, 'must rethrow the original error');
   assert.deepEqual(log.lines, ['⚠️ [エラー] ラベル一覧の同期に失敗しました: lock timeout']);
-  assert.deepEqual(calls, { readArchiveRules: 0, listUserLabelNames: 0, archiveRule: 0 });
+  assert.deepEqual(calls, { readArchiveRules_: 0, listUserLabelNames_: 0, archiveRule_: 0 });
   cleanup();
 });
 

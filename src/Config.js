@@ -3,15 +3,15 @@
  *
  * Google Apps Script ランタイムでは全 `src/*.js` が 1 つのグローバルスコープに
  * 連結されるため、ここで宣言する top-level 関数はそのままグローバル公開される。
- * `validateRow` は副作用のない純粋関数で、GmailApp / SpreadsheetApp /
+ * `validateRow_` は副作用のない純粋関数で、GmailApp / SpreadsheetApp /
  * PropertiesService には一切依存しない（テスト容易性のため分離）。
  *
- * `openConfigSheet` は Script Property が指す設定シートを開く（SpreadsheetApp 依存）。
- * `resolveColumns` はヘッダ行から列位置を解決する純粋関数。
- * `collectExplicitRules` はデータ行を分類し明示ルールを決める純粋関数。
- * `readArchiveRules` は設定シートを読み（旧形式・新形式の両対応）、明示ルールと
+ * `openConfigSheet_` は Script Property が指す設定シートを開く（SpreadsheetApp 依存）。
+ * `resolveColumns_` はヘッダ行から列位置を解決する純粋関数。
+ * `collectExplicitRules_` はデータ行を分類し明示ルールを決める純粋関数。
+ * `readArchiveRules_` は設定シートを読み（旧形式・新形式の両対応）、明示ルールと
  * 無効行のラベル名を返す。
- * `expandRules` は明示ルールを子孫ラベルへ展開する純粋関数。
+ * `expandRules_` は明示ルールを子孫ラベルへ展開する純粋関数。
  */
 
 /**
@@ -22,7 +22,7 @@
 
 /**
  * 1 行分のラベル名・保持日数を検証し、有効なら ArchiveRule に変換する純粋関数。
- * 副作用なし。`readArchiveRules` が行ごとに呼ぶ。
+ * 副作用なし。`readArchiveRules_` が行ごとに呼ぶ。
  *
  * - labelName: 前後空白を trim。trim 後に空なら無効（1.5）。
  * - retentionDays: 文字列は trim、空/空白のみは無効。`Number()` 変換後に
@@ -33,7 +33,7 @@
  * @param {string|number} days 生の保持日数セル値
  * @returns {ArchiveRule|null} 有効なら ArchiveRule、無効なら null
  */
-function validateRow(label, days) {
+function validateRow_(label, days) {
   // ラベル名: 文字列化して trim。空なら無効（1.5）。
   const labelName = String(label == null ? '' : label).trim();
   if (labelName === '') {
@@ -75,7 +75,7 @@ function validateRow(label, days) {
  * @returns {GoogleAppsScript.Spreadsheet.Sheet} 設定シート
  * @throws {Error} CONFIG_SPREADSHEET_ID 未設定、またはシート不在の場合（6.3、構成不備）。
  */
-function openConfigSheet() {
+function openConfigSheet_() {
   const props = PropertiesService.getScriptProperties();
 
   // 1. 必須: スプレッドシート ID。未設定/空はフェイルファスト（構成不備、6.3）。
@@ -106,12 +106,12 @@ function openConfigSheet() {
 /**
  * ヘッダ行から 5 列（対象・ラベル名・保持日数・適用日数・状態）の位置を解決する純粋関数。
  * ヘッダ名で照合するため列順に依存せず、セル値の前後空白は無視する（2.4）。
- * 見つからない列は -1。必須列（ラベル名・保持日数）の欠落判定は `assertRequiredColumns` で行う（6.4）。
+ * 見つからない列は -1。必須列（ラベル名・保持日数）の欠落判定は `assertRequiredColumns_` で行う（6.4）。
  *
  * @param {Array<*>} header 1 行目のセル値配列
  * @returns {ColumnMap} 0 始まりの列番号。見つからなければ -1。
  */
-function resolveColumns(header) {
+function resolveColumns_(header) {
   return {
     target: findHeaderColumn_(header, HEADER_TARGET),
     label: findHeaderColumn_(header, HEADER_LABEL),
@@ -123,13 +123,13 @@ function resolveColumns(header) {
 
 /**
  * 必須列（ラベル名・保持日数）が解決できているかを検証し、欠けていれば構成不備として throw する。
- * 読取（`readArchiveRules`）と同期（`syncLabelSheet`）で文言を揃えるため、判定をここに集約する（6.4）。
+ * 読取（`readArchiveRules_`）と同期（`syncLabelSheet_`）で文言を揃えるため、判定をここに集約する（6.4）。
  *
- * @param {ColumnMap} columns `resolveColumns` の戻り値
+ * @param {ColumnMap} columns `resolveColumns_` の戻り値
  * @returns {void}
  * @throws {Error} ラベル名列または保持日数列が無い場合（スキーマ不一致＝構成不備）
  */
-function assertRequiredColumns(columns) {
+function assertRequiredColumns_(columns) {
   if (columns.label === -1 || columns.days === -1) {
     throw new Error(
       'ヘッダが不正です。期待: "' +
@@ -165,7 +165,7 @@ function assertRequiredColumns(columns) {
  * - ラベル名が空 → blank（3.2）。
  * - 候補判定: 旧形式（target が -1）は全行が候補、新形式は 対象 === true の行のみ
  *   候補（3.1, 3.6）。候補でない → none（未チェック行の保持日数は見ない、3.6）。
- * - validateRow が無効 → 新形式は invalid（3.4）、旧形式は none（現行どおり黙ってスキップ）。
+ * - validateRow_ が無効 → 新形式は invalid（3.4）、旧形式は none（現行どおり黙ってスキップ）。
  * - 有効で、同じ照合キーの explicit がまだ無い → explicit（明示ルールになる行のうち
  *   上を優先、3.7）。既にある → duplicate。
  * 2 巡目: explicit が存在する照合キーを持つ、explicit 以外の行（none / invalid）を
@@ -174,10 +174,10 @@ function assertRequiredColumns(columns) {
  * 旧形式と、それを移行した新形式とで rules が一致する（4.6）。
  *
  * @param {Array<Array<*>>} values ヘッダ込みの全セル値
- * @param {ColumnMap} columns resolveColumns の戻り値
+ * @param {ColumnMap} columns resolveColumns_ の戻り値
  * @returns {ExplicitRuleSet}
  */
-function collectExplicitRules(values, columns) {
+function collectExplicitRules_(values, columns) {
   const isOldFormat = columns.target === -1;
   const rules = [];
   const rowClasses = [];
@@ -198,7 +198,7 @@ function collectExplicitRules(values, columns) {
       rowClasses.push('blank');
       continue;
     }
-    const key = labelKey(labelName);
+    const key = labelKey_(labelName);
     rowKeys.push(key);
 
     // 候補判定: 新形式は 対象 === true のみ（3.1, 3.6）。旧形式は全行。
@@ -209,7 +209,7 @@ function collectExplicitRules(values, columns) {
     }
 
     // 保持日数の検証。無効なら新形式は invalid（3.4）、旧形式は none。
-    const rule = validateRow(rawLabel, row[columns.days]);
+    const rule = validateRow_(rawLabel, row[columns.days]);
     if (rule === null) {
       rowClasses.push(isOldFormat ? 'none' : 'invalid');
       continue;
@@ -254,10 +254,10 @@ function collectExplicitRules(values, columns) {
  * 旧形式（`対象` 列なし）と新形式（`対象` 列あり）の両方に対応する。
  *
  * 処理:
- * 1. `openConfigSheet` で設定シートを開く（ID 未設定・シート不在は例外、6.3）。
- * 2. 全値を読み、1 行目をヘッダとみなし `resolveColumns` で列を解決。期待ヘッダ
+ * 1. `openConfigSheet_` で設定シートを開く（ID 未設定・シート不在は例外、6.3）。
+ * 2. 全値を読み、1 行目をヘッダとみなし `resolveColumns_` で列を解決。期待ヘッダ
  *    （`ラベル名`/`保持日数`）が見つからなければ例外（スキーマ不一致、6.4）。
- * 3. `collectExplicitRules` の `rules` と `invalidLabels` をそのまま返す。
+ * 3. `collectExplicitRules_` の `rules` と `invalidLabels` をそのまま返す。
  *    - 新形式: チェックありかつ有効な行のみ rules（3.1）。未チェック行の日数は
  *      見ない（3.6）。チェックありで日数無効の行は invalidLabels（3.5）。
  *    - 旧形式: 有効行がすべて rules（現行どおり、1.4, 1.5）。旧形式と、それを
@@ -267,18 +267,18 @@ function collectExplicitRules(values, columns) {
  * @throws {Error} CONFIG_SPREADSHEET_ID 未設定、シート/スプレッドシート不在、
  *   またはヘッダスキーマ不一致の場合（構成不備＝フェイルファスト）。
  */
-function readArchiveRules() {
-  // 1. 設定シートを開く（構成不備は openConfigSheet が throw）。
-  const sheet = openConfigSheet();
+function readArchiveRules_() {
+  // 1. 設定シートを開く（構成不備は openConfigSheet_ が throw）。
+  const sheet = openConfigSheet_();
 
   // 2. 全値読取。1 行目をヘッダとして列インデックスをヘッダ名で解決。
   const values = sheet.getDataRange().getValues();
   const header = values.length > 0 ? values[0] : [];
-  const columns = resolveColumns(header);
-  assertRequiredColumns(columns);
+  const columns = resolveColumns_(header);
+  assertRequiredColumns_(columns);
 
-  // 3. 行の分類と明示ルールの決定は collectExplicitRules に一任する（3.1, 3.5, 3.6, 4.6）。
-  const ruleSet = collectExplicitRules(values, columns);
+  // 3. 行の分類と明示ルールの決定は collectExplicitRules_ に一任する（3.1, 3.5, 3.6, 4.6）。
+  const ruleSet = collectExplicitRules_(values, columns);
   return { rules: ruleSet.rules, invalidLabels: ruleSet.invalidLabels };
 }
 
@@ -312,16 +312,16 @@ function findHeaderColumn_(header, name) {
  * - 結果は labelName キーで一意化する。子孫が 1 件も無ければ明示ルールのみ返す（6.6）。
  *
  * @param {ArchiveRule[]} rules 設定シート由来の検証済み明示ルール
- * @param {string[]} allLabelNames Gmail の全ユーザーラベル名（listUserLabelNames の戻り値）
+ * @param {string[]} allLabelNames Gmail の全ユーザーラベル名（listUserLabelNames_ の戻り値）
  * @returns {ArchiveRule[]} 展開・一意化済みルール（明示行 ＋ 継承された子孫行）
  */
-function expandRules(rules, allLabelNames) {
+function expandRules_(rules, allLabelNames) {
   // (a) 明示ルールを小文字化 labelName キーで保持。常に優先し、継承で上書きしない（6.5）。
   // 大文字小文字違いを含め同一 labelName が複数あれば先勝ち（一意化）。
   const byLabelKey = {};
   for (let i = 0; i < rules.length; i++) {
     const rule = rules[i];
-    const key = labelKey(rule.labelName);
+    const key = labelKey_(rule.labelName);
     if (!Object.prototype.hasOwnProperty.call(byLabelKey, key)) {
       byLabelKey[key] = {
         labelName: rule.labelName,
@@ -333,7 +333,7 @@ function expandRules(rules, allLabelNames) {
   // (b) 各ラベル L について、明示済みでなければ祖先（最長プレフィックス）を探して継承。
   for (let j = 0; j < allLabelNames.length; j++) {
     const labelName = allLabelNames[j];
-    const key = labelKey(labelName);
+    const key = labelKey_(labelName);
 
     // 明示行がある（または既に追加済みの）ラベルはスキップ（明示優先・一意化、6.5）。
     if (Object.prototype.hasOwnProperty.call(byLabelKey, key)) {
@@ -345,7 +345,7 @@ function expandRules(rules, allLabelNames) {
     let bestAncestor = null;
     for (let k = 0; k < rules.length; k++) {
       const candidate = rules[k];
-      const prefix = labelKey(candidate.labelName) + LABEL_HIERARCHY_SEPARATOR;
+      const prefix = labelKey_(candidate.labelName) + LABEL_HIERARCHY_SEPARATOR;
       if (key.indexOf(prefix) === 0) {
         if (
           bestAncestor === null ||
@@ -381,20 +381,20 @@ function expandRules(rules, allLabelNames) {
  * @param {string} labelName
  * @returns {string}
  */
-function labelKey(labelName) {
+function labelKey_(labelName) {
   return labelName.toLowerCase();
 }
 
 // Node-only export guard: GAS では `module` が未定義のため評価されない。
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    validateRow,
-    openConfigSheet,
-    resolveColumns,
-    assertRequiredColumns,
-    collectExplicitRules,
-    readArchiveRules,
-    expandRules,
-    labelKey,
+    validateRow_,
+    openConfigSheet_,
+    resolveColumns_,
+    assertRequiredColumns_,
+    collectExplicitRules_,
+    readArchiveRules_,
+    expandRules_,
+    labelKey_,
   };
 }

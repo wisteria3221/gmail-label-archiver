@@ -24,7 +24,7 @@ TypeScript は使わず、純粋な JavaScript + JSDoc で型を表現する。`
 ### コード品質
 
 - リンタ/フォーマッタの自動化設定は未導入。既存の整形（2 スペースインデント、セミコロン、文字列連結スタイル）に揃える。
-- 副作用のある GAS API 依存関数と、純粋関数（`validateRow` / `buildQuery` / `isOlderThan` / `hasStar` / `collectExplicitRules` / `planSheetSync`）を意図的に分離し、純粋関数をテスト容易にする。
+- 副作用のある GAS API 依存関数と、純粋関数（`validateRow_` / `buildQuery_` / `isOlderThan_` / `hasStar_` / `collectExplicitRules_` / `planSheetSync_`）を意図的に分離し、純粋関数をテスト容易にする。
 - 実行ログは絵文字 + タグ付きの日本語に統一（例: `✅ [アーカイブ完了]`、`⚠️ [エラー]`、`📊 [サマリ]`）。出力は `console.log` のみに統一し `Logger.log` は使わない（V8 では両者が同一の Cloud Logging に書き込まれ二重出力になるため）。
 
 ### テスト
@@ -51,7 +51,7 @@ TypeScript は使わず、純粋な JavaScript + JSDoc で型を表現する。`
 ## 重要な技術的判断
 
 - **GAS グローバルスコープ前提**: モジュール import せず top-level 宣言で関数・定数を共有する。各ファイル末尾の `module.exports` は `typeof module !== 'undefined'` ガードで囲み、Node のテストからのみ `require()` 可能にする（GAS では評価されない）。
-- **権威的再判定**: Gmail 検索（`label:... in:inbox -is:starred older_than:Nd`）は候補抽出にのみ使い、確定は `isOlderThan`（厳密超過）＋ `!hasStar` でコード側が行う。検索条件はメッセージ単位で効き除外対象が先頭を占めうるため、検索はページングし、走査件数は `ARCHIVE_SCAN_LIMIT_PER_RULE` で打ち切る。アーカイブは全ページ走査後にまとめて行う（offset ずれ防止）。
+- **権威的再判定**: Gmail 検索（`label:... in:inbox -is:starred older_than:Nd`）は候補抽出にのみ使い、確定は `isOlderThan_`（厳密超過）＋ `!hasStar_` でコード側が行う。検索条件はメッセージ単位で効き除外対象が先頭を占めうるため、検索はページングし、走査件数は `ARCHIVE_SCAN_LIMIT_PER_RULE` で打ち切る。アーカイブは全ページ走査後にまとめて行う（offset ずれ防止）。
 - **実行予算管理**: `MAX_THREADS_PER_RUN`（実行全体上限）をルール間で公平配分する（1 巡目は各ルールに `max(1, floor(残予算 / 残ルール数))`、使い残しは後続へ、2 巡目で割当を使い切ったルールに残りを全量）。`ARCHIVE_BATCH_SIZE` 単位でアーカイブし、超過分は処理せず次回へ持ち越す。
 - **フェイルファスト vs 継続**: 構成不備（Script Property 未設定・シート不在・ヘッダ不一致）は例外で即停止し、ログしたうえで再 throw する。ルール単位のエラーと日次実行冒頭のラベル同期の失敗は記録して処理を継続し（同期失敗時はその時点のシート内容でアーカイブする）、サマリ出力後にまとめて throw する。手動同期 `syncLabels` の失敗はログ後に再 throw する。いずれも GAS のトリガー失敗通知メールを発火させ、無人運用で失敗に気づけるようにするため。
 - **CI からの scriptId 注入**: コミット版 `.clasp.json` の `scriptId` は placeholder。GitHub Actions が Secret（`GAS_SCRIPT_ID` / `CLASPRC_JSON`）から認証情報と実 scriptId を注入し `clasp push --force` で同期する。実 scriptId・認証情報はリポジトリに永続化しない。

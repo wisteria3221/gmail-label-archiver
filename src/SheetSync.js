@@ -5,20 +5,20 @@
  * 連結されるため、ここで宣言する top-level 関数はそのままグローバル公開される。
  *
  * 依存レイヤ: Constants → Config → Archiver → SheetSync → Main。
- * 利用してよいのは自分より左のファイルの関数・定数のみ（Config の `validateRow` など）。
+ * 利用してよいのは自分より左のファイルの関数・定数のみ（Config の `validateRow_` など）。
  * シートの「読み取り」は Config、「書き込み」はこのファイルが担う。
  *
- * `planMigration` は旧形式（`対象` 列なし）のデータ行から移行時の対象値を決める
+ * `planMigration_` は旧形式（`対象` 列なし）のデータ行から移行時の対象値を決める
  * 純粋関数で、SpreadsheetApp / GmailApp には依存しない（テスト容易性のため分離）。
- * `planSheetSync` は新形式シートの全値と Gmail ラベル一覧から同期計画（追記行・
+ * `planSheetSync_` は新形式シートの全値と Gmail ラベル一覧から同期計画（追記行・
  * 自動列の値・欠けた自動列ヘッダ）を作る純粋関数で、同じく外部 API に依存しない。
- * `syncLabelSheet` はロック取得・移行・同期計画の作成・シートへの書き込みを行う
- * 唯一の副作用関数で、SpreadsheetApp / LockService と listUserLabelNames に依存する。
+ * `syncLabelSheet_` はロック取得・移行・同期計画の作成・シートへの書き込みを行う
+ * 唯一の副作用関数で、SpreadsheetApp / LockService と listUserLabelNames_ に依存する。
  */
 
 /**
  * @typedef {Object} MigrationPlan
- * @property {boolean[]} checks       データ行ごとの対象値（validateRow が有効なら true、4.3/4.4）
+ * @property {boolean[]} checks       データ行ごとの対象値（validateRow_ が有効なら true、4.3/4.4）
  * @property {number}    checkedCount true の件数（4.7）
  */
 
@@ -26,23 +26,23 @@
  * 旧形式（`対象` 列なし）のデータ行から移行時の対象値を決める純粋関数。
  * 副作用なし（values は変更しない）。
  *
- * - ラベル名が空でなく `validateRow` が有効な行 → true（4.3）。
+ * - ラベル名が空でなく `validateRow_` が有効な行 → true（4.3）。
  * - それ以外（日数が空・0・負・小数・数字以外、ラベル名が空）→ false。
  *   保持日数の値は変更しない（4.4）。
- * 旧形式の読取と同じ `validateRow` で判定するため、移行後の新形式シートの
+ * 旧形式の読取と同じ `validateRow_` で判定するため、移行後の新形式シートの
  * 採用ルールは移行前と一致する（4.6）。
  *
  * @param {Array<Array<*>>} values ヘッダ込みの全セル値
- * @param {ColumnMap} columns resolveColumns の戻り値（label・days を使う）
+ * @param {ColumnMap} columns resolveColumns_ の戻り値（label・days を使う）
  * @returns {MigrationPlan} checks は values の 2 行目以降と同じ長さ
  */
-function planMigration(values, columns) {
+function planMigration_(values, columns) {
   const checks = [];
   let checkedCount = 0;
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
-    // validateRow はラベル名が空（trim 後）なら null を返すため、空ラベル行も false。
-    const checked = validateRow(row[columns.label], row[columns.days]) !== null;
+    // validateRow_ はラベル名が空（trim 後）なら null を返すため、空ラベル行も false。
+    const checked = validateRow_(row[columns.label], row[columns.days]) !== null;
     checks.push(checked);
     if (checked) {
       checkedCount++;
@@ -64,9 +64,9 @@ function planMigration(values, columns) {
  * 新形式シートの全値と Gmail ラベル一覧から同期計画を作る純粋関数。
  * 副作用なし（values・gmailLabelNames は変更しない）。同じ入力に同じ出力を返す（5.4）。
  *
- * 1. `collectExplicitRules` で行を分類し明示ルールを得る。読取（readArchiveRules）と
+ * 1. `collectExplicitRules_` で行を分類し明示ルールを得る。読取（readArchiveRules_）と
  *    同じ判定を使うため、表示と実際のアーカイブ対象が一致する（3.7）。
- * 2. 明示ルールを `expandRules` で展開し、照合キー → 日数の対応表を作る（2.5, 3.3, 3.4）。
+ * 2. 明示ルールを `expandRules_` で展開し、照合キー → 日数の対応表を作る（2.5, 3.3, 3.4）。
  * 3. 適用日数: blank 行と Gmail に無い行は ''（2.7）。それ以外は対応表の値、
  *    表に無ければ ''（2.6）。重複行は採用行と同じラベルなので同じ日数になる。
  * 4. 状態（優先順）: blank → ''、duplicate → STATUS_DUPLICATE（3.7）、
@@ -78,25 +78,25 @@ function planMigration(values, columns) {
  *    表で決まり（親が明示ルールなら継承値）、状態は ''。
  *
  * @param {Array<Array<*>>} values ヘッダ込みの全セル値（新形式）
- * @param {ColumnMap} columns resolveColumns の戻り値
- * @param {string[]} gmailLabelNames Gmail の全ユーザーラベル名（listUserLabelNames の戻り値）
+ * @param {ColumnMap} columns resolveColumns_ の戻り値
+ * @param {string[]} gmailLabelNames Gmail の全ユーザーラベル名（listUserLabelNames_ の戻り値）
  * @returns {SyncPlan} appliedDays・statuses は「データ行数＋appendNames 数」の長さ
  */
-function planSheetSync(values, columns, gmailLabelNames) {
+function planSheetSync_(values, columns, gmailLabelNames) {
   // 1. 行の分類と明示ルール（読取と共通の判定）。
-  const ruleSet = collectExplicitRules(values, columns);
+  const ruleSet = collectExplicitRules_(values, columns);
 
   // 2. 展開後のルールを照合キー → 日数の対応表にする。
   const daysByKey = {};
-  const expanded = expandRules(ruleSet.rules, gmailLabelNames);
+  const expanded = expandRules_(ruleSet.rules, gmailLabelNames);
   for (let i = 0; i < expanded.length; i++) {
-    daysByKey[labelKey(expanded[i].labelName)] = expanded[i].retentionDays;
+    daysByKey[labelKey_(expanded[i].labelName)] = expanded[i].retentionDays;
   }
 
   // Gmail ラベルの照合キー集合。
   const gmailKeys = {};
   for (let g = 0; g < gmailLabelNames.length; g++) {
-    gmailKeys[labelKey(gmailLabelNames[g])] = true;
+    gmailKeys[labelKey_(gmailLabelNames[g])] = true;
   }
 
   // 3. 4. 既存データ行の適用日数と状態。
@@ -112,7 +112,7 @@ function planSheetSync(values, columns, gmailLabelNames) {
       continue;
     }
     const rawLabel = values[r][columns.label];
-    const key = labelKey(String(rawLabel == null ? '' : rawLabel).trim());
+    const key = labelKey_(String(rawLabel == null ? '' : rawLabel).trim());
     sheetKeys[key] = true;
     const inGmail = Object.prototype.hasOwnProperty.call(gmailKeys, key);
 
@@ -136,7 +136,7 @@ function planSheetSync(values, columns, gmailLabelNames) {
   const appendNames = [];
   for (let a = 0; a < gmailLabelNames.length; a++) {
     const name = gmailLabelNames[a];
-    const key = labelKey(name);
+    const key = labelKey_(name);
     if (Object.prototype.hasOwnProperty.call(sheetKeys, key)) {
       continue;
     }
@@ -189,13 +189,13 @@ function lookupDays_(daysByKey, key) {
  *   (b) 適用日数・状態 列のデータ行を一括で上書きする（2.5〜2.8）。
  * 最後に 対象 列のデータ行へチェックボックスの入力規則を設定する（値は変えない、2.2）。
  * 2 回目以降は追記・ヘッダ追加が空になり、同じ値が書かれるだけなので内容は変わらない（5.4）。
- * システムラベルは listUserLabelNames（getUserLabels）が返さないため追記されない（1.7）。
+ * システムラベルは listUserLabelNames_（getUserLabels）が返さないため追記されない（1.7）。
  *
  * @returns {SyncResult}
  * @throws {Error} ロック取得のタイムアウト、構成不備（6.3）、ヘッダ不正（6.4）、
  *   Gmail / Sheets API の失敗。
  */
-function syncLabelSheet() {
+function syncLabelSheet_() {
   // 1. 同時実行を防ぐ。取得できなければ waitLock が throw する（取得前なので解放不要）。
   const lock = LockService.getScriptLock();
   lock.waitLock(SYNC_LOCK_TIMEOUT_MS);
@@ -207,34 +207,34 @@ function syncLabelSheet() {
 }
 
 /**
- * ロック取得後の同期本体（syncLabelSheet からのみ呼ぶ）。
+ * ロック取得後の同期本体（syncLabelSheet_ からのみ呼ぶ）。
  * @returns {SyncResult}
  */
 function syncLabelSheetLocked_() {
   // 2. 設定シートを読み、列をヘッダで解決する。必須列が無ければ構成不備（6.4）。
-  const sheet = openConfigSheet();
+  const sheet = openConfigSheet_();
   let values = sheet.getDataRange().getValues();
-  let columns = resolveColumns(values[0] || []);
-  assertRequiredColumns(columns);
+  let columns = resolveColumns_(values[0] || []);
+  assertRequiredColumns_(columns);
 
   // 3. 旧形式（対象 列なし）なら移行する。新形式なら何もしない（4.8）。
   let migrated = false;
   let migratedCheckedCount = 0;
   if (columns.target === -1) {
-    const migration = planMigration(values, columns);
+    const migration = planMigration_(values, columns);
     sheet.insertColumnBefore(1);
     // 挿入直後にヘッダとチェック値を 1 回で書く（途中失敗時の残骸を最小にする）。
     const column = [[HEADER_TARGET]].concat(migration.checks.map((c) => [c]));
     sheet.getRange(1, 1, column.length, 1).setValues(column);
     // 列番号がずれるため読み直して再解決する。
     values = sheet.getDataRange().getValues();
-    columns = resolveColumns(values[0] || []);
+    columns = resolveColumns_(values[0] || []);
     migrated = true;
     migratedCheckedCount = migration.checkedCount;
   }
 
   // 4. 同期計画（純粋関数）。
-  const plan = planSheetSync(values, columns, listUserLabelNames());
+  const plan = planSheetSync_(values, columns, listUserLabelNames_());
 
   // 5. 欠けた自動列ヘッダを右端に追加し、手元の値も同じ形にして列を再解決する（2.1）。
   if (plan.missingHeaders.length > 0) {
@@ -247,7 +247,7 @@ function syncLabelSheetLocked_() {
       }
     }
     values[0] = values[0].concat(plan.missingHeaders);
-    columns = resolveColumns(values[0]);
+    columns = resolveColumns_(values[0]);
   }
   const width = values[0].length;
   const existingCount = values.length - 1; // 既存データ行数
@@ -303,8 +303,8 @@ function asTextLiteral_(text) {
 // Node-only export guard: GAS では `module` が未定義のため評価されない。
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    planMigration,
-    planSheetSync,
-    syncLabelSheet,
+    planMigration_,
+    planSheetSync_,
+    syncLabelSheet_,
   };
 }

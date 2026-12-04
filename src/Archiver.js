@@ -4,11 +4,11 @@
  * Google Apps Script ランタイムでは全 `src/*.js` が 1 つのグローバルスコープに
  * 連結されるため、ここで宣言する top-level 関数はそのままグローバル公開される。
  *
- * 本ファイルの `buildQuery` / `isOlderThan` / `hasStar` は純粋関数（`hasStar` は
+ * 本ファイルの `buildQuery_` / `isOlderThan_` / `hasStar_` は純粋関数（`hasStar_` は
  * 渡されたスレッドのメソッドのみ呼ぶ薄いラッパ）で、GmailApp などのグローバル
  * サービスには一切依存しない（テスト容易性のため分離）。
  *
- * `archiveRule`（GmailApp 依存の抽出・アーカイブ本体）と `listUserLabelNames`
+ * `archiveRule_`（GmailApp 依存の抽出・アーカイブ本体）と `listUserLabelNames_`
  * （ラベル一覧の薄いラッパ）は GmailApp に依存する。
  *
  * `ArchiveRule` 型は Config.js で定義する（GAS では全ファイルが同一スコープ）。
@@ -24,7 +24,7 @@ const MS_PER_DAY = 86400000;
  * @param {ArchiveRule} rule
  * @returns {string} `label:"<labelName>" in:inbox -is:starred older_than:<retentionDays>d`
  */
-function buildQuery(rule) {
+function buildQuery_(rule) {
   return (
     'label:"' +
     rule.labelName +
@@ -46,7 +46,7 @@ function buildQuery(rule) {
  * @param {Date} now 経過日数判定の基準時刻
  * @returns {boolean} 経過日数が保持日数を超えていれば true（アーカイブ対象）
  */
-function isOlderThan(lastMessageDate, retentionDays, now) {
+function isOlderThan_(lastMessageDate, retentionDays, now) {
   const elapsedDays = (now.getTime() - lastMessageDate.getTime()) / MS_PER_DAY;
   return elapsedDays > retentionDays;
 }
@@ -58,7 +58,7 @@ function isOlderThan(lastMessageDate, retentionDays, now) {
  * @param {GmailThread} thread GmailThread 相当のオブジェクト
  * @returns {boolean} スター付きが 1 件でもあれば true（対象から除外、2.6）
  */
-function hasStar(thread) {
+function hasStar_(thread) {
   return thread.hasStarredMessages();
 }
 
@@ -75,7 +75,7 @@ function hasStar(thread) {
  * 1. 残予算 `remaining ≤ 0` なら検索せず空動作（予算枯渇、5.1）。
  *    ラベル名に二重引用符を含む場合も、Gmail 検索でのエスケープ方法が保証されず
  *    クエリを正しく組めないため、検索せずスキップ理由をログして空動作する。
- * 2. `buildQuery(rule)` でクエリを生成し、`ARCHIVE_SEARCH_LIMIT` 件ずつ
+ * 2. `buildQuery_(rule)` でクエリを生成し、`ARCHIVE_SEARCH_LIMIT` 件ずつ
  *    `GmailApp.search` でページングして候補を取得する。検索の `older_than` /
  *    `-is:starred` はメッセージ単位で効くため、「最近の返信がある」「一部だけ
  *    スター付き」のスレッドもヒットし、新しい順の先頭を占めうる。先頭ページだけ
@@ -83,7 +83,7 @@ function hasStar(thread) {
  *    確定対象が `remaining` 件に達した時点、検索結果が尽きた時点、または走査件数が
  *    `ARCHIVE_SCAN_LIMIT_PER_RULE` に達した時点で打ち切る。
  * 3. 候補をコード側で権威的に再判定（2.2/2.5/2.6/6.8）：
- *    最新メッセージ日時が保持日数を超え（`isOlderThan`）かつ非スター（`!hasStar`）
+ *    最新メッセージ日時が保持日数を超え（`isOlderThan_`）かつ非スター（`!hasStar_`）
  *    かつ `seenThreadIds` に未出のスレッドのみ確定対象とする（検索の近似フィルタを
  *    補正し、親子両ラベル付きスレッドやページ間の重複を防ぐ）。
  *    確定した各スレッドの ID を `seenThreadIds` に追記する（6.8）。
@@ -104,22 +104,22 @@ function hasStar(thread) {
  * @returns {ArchiveResult} `candidateCount` は走査した（検索で取得した）候補の総数
  * @throws {Error} 検索・アーカイブ API が回復不能な失敗をした場合（呼び出し側でルール単位に捕捉）
  */
-function archiveRule(rule, now, remaining, seenThreadIds) {
+function archiveRule_(rule, now, remaining, seenThreadIds) {
   // 省略時はローカル Set で代替（3 引数呼び出しは従来挙動を維持、6.8）。
   seenThreadIds = seenThreadIds || new Set();
   // 1. 予算枯渇：検索せず空動作（5.1）。
   if (remaining <= 0) {
-    logSummary(rule.labelName, 0, 0);
+    logSummary_(rule.labelName, 0, 0);
     return { labelName: rule.labelName, archivedCount: 0, candidateCount: 0 };
   }
   if (rule.labelName.indexOf('"') !== -1) {
-    logLabelSkipped(rule.labelName);
+    logLabelSkipped_(rule.labelName);
     return { labelName: rule.labelName, archivedCount: 0, candidateCount: 0 };
   }
 
   // 2–4. ページングしながら権威的再判定（最新日時超過 かつ 非スター かつ
   //      seenThreadIds 未出、2.2/2.5/2.6/6.8）。
-  const query = buildQuery(rule);
+  const query = buildQuery_(rule);
   const targets = [];
   let candidateCount = 0;
   while (
@@ -137,8 +137,8 @@ function archiveRule(rule, now, remaining, seenThreadIds) {
       const thread = page[i];
       const id = thread.getId();
       if (
-        isOlderThan(thread.getLastMessageDate(), rule.retentionDays, now) &&
-        !hasStar(thread) &&
+        isOlderThan_(thread.getLastMessageDate(), rule.retentionDays, now) &&
+        !hasStar_(thread) &&
         !seenThreadIds.has(id)
       ) {
         targets.push(thread);
@@ -160,7 +160,7 @@ function archiveRule(rule, now, remaining, seenThreadIds) {
   const archivedCount = targets.length;
 
   // 7. 1 行サマリを標準ログへ出力（5.4）。
-  logSummary(rule.labelName, archivedCount, candidateCount);
+  logSummary_(rule.labelName, archivedCount, candidateCount);
 
   return { labelName: rule.labelName, archivedCount, candidateCount };
 }
@@ -175,7 +175,7 @@ function archiveRule(rule, now, remaining, seenThreadIds) {
  * @param {number} archivedCount
  * @param {number} candidateCount
  */
-function logSummary(labelName, archivedCount, candidateCount) {
+function logSummary_(labelName, archivedCount, candidateCount) {
   const line =
     '✅ [アーカイブ完了] ラベル「' +
     labelName +
@@ -191,11 +191,11 @@ function logSummary(labelName, archivedCount, candidateCount) {
 
 /**
  * 二重引用符を含むラベル名をスキップした旨を標準ログへ出力する（出力先は
- * `logSummary` と同じく `console.log` に統一）。
+ * `logSummary_` と同じく `console.log` に統一）。
  *
  * @param {string} labelName
  */
-function logLabelSkipped(labelName) {
+function logLabelSkipped_(labelName) {
   const line =
     'ℹ️ [スキップ] ラベル「' +
     labelName +
@@ -213,17 +213,17 @@ function logLabelSkipped(labelName) {
  *
  * @returns {string[]} ユーザー作成ラベル名の配列（システムラベルは含まない）
  */
-function listUserLabelNames() {
+function listUserLabelNames_() {
   return GmailApp.getUserLabels().map((l) => l.getName());
 }
 
 // Node-only export guard: GAS では `module` が未定義のため評価されない。
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    buildQuery,
-    isOlderThan,
-    hasStar,
-    archiveRule,
-    listUserLabelNames,
+    buildQuery_,
+    isOlderThan_,
+    hasStar_,
+    archiveRule_,
+    listUserLabelNames_,
   };
 }

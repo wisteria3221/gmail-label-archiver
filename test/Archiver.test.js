@@ -7,83 +7,83 @@ const Constants = require('../src/Constants.js');
 Object.assign(globalThis, Constants);
 
 const {
-  buildQuery,
-  isOlderThan,
-  hasStar,
-  archiveRule,
-  listUserLabelNames,
+  buildQuery_,
+  isOlderThan_,
+  hasStar_,
+  archiveRule_,
+  listUserLabelNames_,
 } = require('../src/Archiver.js');
 
 const DAY_MS = 86400000;
 
-// --- buildQuery (2.1, 2.3, 2.6) ---
+// --- buildQuery_ (2.1, 2.3, 2.6) ---
 
-test('buildQuery: basic rule quotes label and emits full query', () => {
+test('buildQuery_: basic rule quotes label and emits full query', () => {
   assert.equal(
-    buildQuery({ labelName: 'Newsletter', retentionDays: 30 }),
+    buildQuery_({ labelName: 'Newsletter', retentionDays: 30 }),
     'label:"Newsletter" in:inbox -is:starred older_than:30d'
   );
 });
 
-test('buildQuery: label with spaces stays quoted', () => {
+test('buildQuery_: label with spaces stays quoted', () => {
   assert.equal(
-    buildQuery({ labelName: 'My Label', retentionDays: 7 }),
+    buildQuery_({ labelName: 'My Label', retentionDays: 7 }),
     'label:"My Label" in:inbox -is:starred older_than:7d'
   );
 });
 
-test('buildQuery: hierarchical label is quoted correctly', () => {
+test('buildQuery_: hierarchical label is quoted correctly', () => {
   assert.equal(
-    buildQuery({ labelName: 'Work/Reports', retentionDays: 14 }),
+    buildQuery_({ labelName: 'Work/Reports', retentionDays: 14 }),
     'label:"Work/Reports" in:inbox -is:starred older_than:14d'
   );
 });
 
-// --- isOlderThan (2.2 = latest message date basis, 2.5 = age <= retention excluded) ---
+// --- isOlderThan_ (2.2 = latest message date basis, 2.5 = age <= retention excluded) ---
 
 const NOW = new Date('2026-06-06T00:00:00Z');
 
-test('isOlderThan: age exactly == retentionDays -> false (excluded, 2.5)', () => {
+test('isOlderThan_: age exactly == retentionDays -> false (excluded, 2.5)', () => {
   const last = new Date(NOW.getTime() - 30 * DAY_MS);
-  assert.equal(isOlderThan(last, 30, NOW), false);
+  assert.equal(isOlderThan_(last, 30, NOW), false);
 });
 
-test('isOlderThan: age slightly > retentionDays -> true (2.5)', () => {
+test('isOlderThan_: age slightly > retentionDays -> true (2.5)', () => {
   // retentionDays days + 1 hour before now
   const last = new Date(NOW.getTime() - (30 * DAY_MS + 3600000));
-  assert.equal(isOlderThan(last, 30, NOW), true);
+  assert.equal(isOlderThan_(last, 30, NOW), true);
 });
 
-test('isOlderThan: recent message well within retention -> false', () => {
+test('isOlderThan_: recent message well within retention -> false', () => {
   const last = new Date(NOW.getTime() - 1 * DAY_MS);
-  assert.equal(isOlderThan(last, 30, NOW), false);
+  assert.equal(isOlderThan_(last, 30, NOW), false);
 });
 
-test('isOlderThan: far older message -> true', () => {
+test('isOlderThan_: far older message -> true', () => {
   const last = new Date(NOW.getTime() - 365 * DAY_MS);
-  assert.equal(isOlderThan(last, 30, NOW), true);
+  assert.equal(isOlderThan_(last, 30, NOW), true);
 });
 
-test('isOlderThan: age just under threshold (retention days - 1 hour) -> false', () => {
+test('isOlderThan_: age just under threshold (retention days - 1 hour) -> false', () => {
   const last = new Date(NOW.getTime() - (30 * DAY_MS - 3600000));
-  assert.equal(isOlderThan(last, 30, NOW), false);
+  assert.equal(isOlderThan_(last, 30, NOW), false);
 });
 
-// --- hasStar (2.6) ---
+// --- hasStar_ (2.6) ---
 
-test('hasStar: thread with starred messages -> true', () => {
-  assert.equal(hasStar({ hasStarredMessages: () => true }), true);
+test('hasStar_: thread with starred messages -> true', () => {
+  assert.equal(hasStar_({ hasStarredMessages: () => true }), true);
 });
 
-test('hasStar: thread without starred messages -> false', () => {
-  assert.equal(hasStar({ hasStarredMessages: () => false }), false);
+test('hasStar_: thread without starred messages -> false', () => {
+  assert.equal(hasStar_({ hasStarredMessages: () => false }), false);
 });
 
-// --- archiveRule (2.1-2.6, 3.1-3.4, 5.1, 5.4) ---
+// --- archiveRule_ (2.1-2.6, 3.1-3.4, 5.1, 5.4) ---
 
 const RULE_NOW = new Date('2026-06-06T00:00:00Z');
 
-// fake GmailThread: only the methods archiveRule is allowed to use.
+// fake GmailThread: only the methods archiveRule_ is allowed to use.
 // 実 GmailThread と同様に一意な getId を持たせる。
 let fakeThreadSeq = 0;
 function fakeThread(lastDateISO, starred) {
@@ -96,7 +96,7 @@ function fakeThread(lastDateISO, starred) {
 }
 
 // Install a GmailApp mock that exposes ONLY search + moveThreadsToArchive.
-// If archiveRule called any other (destructive) method, it would throw.
+// If archiveRule_ called any other (destructive) method, it would throw.
 // `calls` records the order of search / archive calls (for pagination checks).
 function installGmail(searchResults) {
   const archivedBatches = [];
@@ -123,7 +123,7 @@ function oldUnstarred() {
   return fakeThread(new Date(RULE_NOW.getTime() - 365 * DAY_MS).toISOString(), false);
 }
 
-test('archiveRule: mixed candidates -> only old+unstarred archived (2.2, 2.5, 2.6, 3.1)', () => {
+test('archiveRule_: mixed candidates -> only old+unstarred archived (2.2, 2.5, 2.6, 3.1)', () => {
   const old = oldUnstarred();
   const recent = fakeThread(
     new Date(RULE_NOW.getTime() - 1 * DAY_MS).toISOString(),
@@ -135,7 +135,7 @@ test('archiveRule: mixed candidates -> only old+unstarred archived (2.2, 2.5, 2.
   );
   const batches = installGmail([old, recent, starred]);
 
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     300
@@ -149,18 +149,18 @@ test('archiveRule: mixed candidates -> only old+unstarred archived (2.2, 2.5, 2.
   assert.equal(batches[0][0], old);
 });
 
-test('archiveRule: query is built via buildQuery (2.1, 2.3)', () => {
+test('archiveRule_: query is built via buildQuery_ (2.1, 2.3)', () => {
   installGmail([]);
-  archiveRule({ labelName: 'My Label', retentionDays: 7 }, RULE_NOW, 300);
+  archiveRule_({ labelName: 'My Label', retentionDays: 7 }, RULE_NOW, 300);
   assert.equal(
     installGmail._lastSearch.q,
     'label:"My Label" in:inbox -is:starred older_than:7d'
   );
 });
 
-test('archiveRule: label-not-found / empty search -> 0 archived, never archives (2.4, 3.4)', () => {
+test('archiveRule_: label-not-found / empty search -> 0 archived, never archives (2.4, 3.4)', () => {
   const batches = installGmail([]);
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Missing', retentionDays: 30 },
     RULE_NOW,
     300
@@ -170,13 +170,13 @@ test('archiveRule: label-not-found / empty search -> 0 archived, never archives 
   assert.equal(batches.length, 0);
 });
 
-test('archiveRule: candidates all filtered out -> 0 archived, never archives (3.4)', () => {
+test('archiveRule_: candidates all filtered out -> 0 archived, never archives (3.4)', () => {
   const recent = fakeThread(
     new Date(RULE_NOW.getTime() - 1 * DAY_MS).toISOString(),
     false
   );
   const batches = installGmail([recent]);
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     300
@@ -186,7 +186,7 @@ test('archiveRule: candidates all filtered out -> 0 archived, never archives (3.
   assert.equal(batches.length, 0);
 });
 
-test('archiveRule: remaining cap -> archivedCount <= remaining, carry-over (5.1)', () => {
+test('archiveRule_: remaining cap -> archivedCount <= remaining, carry-over (5.1)', () => {
   const valids = [
     oldUnstarred(),
     oldUnstarred(),
@@ -195,7 +195,7 @@ test('archiveRule: remaining cap -> archivedCount <= remaining, carry-over (5.1)
     oldUnstarred(),
   ];
   const batches = installGmail(valids);
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     2
@@ -206,16 +206,16 @@ test('archiveRule: remaining cap -> archivedCount <= remaining, carry-over (5.1)
   assert.equal(total, 2);
 });
 
-test('archiveRule: each search page requests ARCHIVE_SEARCH_LIMIT regardless of remaining', () => {
+test('archiveRule_: each search page requests ARCHIVE_SEARCH_LIMIT regardless of remaining', () => {
   installGmail([]);
-  archiveRule({ labelName: 'Newsletter', retentionDays: 30 }, RULE_NOW, 2);
+  archiveRule_({ labelName: 'Newsletter', retentionDays: 30 }, RULE_NOW, 2);
   assert.equal(installGmail._lastSearch.start, 0);
   assert.equal(installGmail._lastSearch.max, ARCHIVE_SEARCH_LIMIT);
 });
 
-// --- archiveRule pagination: 除外対象が検索先頭を占めても後続ページの対象へ届く ---
+// --- archiveRule_ pagination: 除外対象が検索先頭を占めても後続ページの対象へ届く ---
 
-test('archiveRule: paginates past a full page of non-qualifying threads to reach targets', () => {
+test('archiveRule_: paginates past a full page of non-qualifying threads to reach targets', () => {
   // 先頭 1 ページ分は「最近の返信あり」で除外対象、その後ろに本来の対象がある。
   const results = [];
   for (let i = 0; i < ARCHIVE_SEARCH_LIMIT; i++) results.push(recentUnstarred());
@@ -224,7 +224,7 @@ test('archiveRule: paginates past a full page of non-qualifying threads to reach
   results.push(old1, old2);
   const batches = installGmail(results);
 
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     300
@@ -240,13 +240,13 @@ test('archiveRule: paginates past a full page of non-qualifying threads to reach
   );
 });
 
-test('archiveRule: small remaining still reaches targets behind non-qualifying threads', () => {
+test('archiveRule_: small remaining still reaches targets behind non-qualifying threads', () => {
   const results = [recentUnstarred(), recentUnstarred(), recentUnstarred()];
   const old1 = oldUnstarred();
   results.push(old1);
   const batches = installGmail(results);
 
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     1
@@ -256,12 +256,12 @@ test('archiveRule: small remaining still reaches targets behind non-qualifying t
   assert.deepEqual(batches.flat(), [old1]);
 });
 
-test('archiveRule: stops searching once remaining targets are confirmed', () => {
+test('archiveRule_: stops searching once remaining targets are confirmed', () => {
   const results = [];
   for (let i = 0; i < ARCHIVE_SEARCH_LIMIT * 2; i++) results.push(oldUnstarred());
   installGmail(results);
 
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     3
@@ -272,7 +272,7 @@ test('archiveRule: stops searching once remaining targets are confirmed', () => 
   assert.equal(searches.length, 1, 'no further page once remaining is satisfied');
 });
 
-test('archiveRule: scanning is bounded by ARCHIVE_SCAN_LIMIT_PER_RULE', () => {
+test('archiveRule_: scanning is bounded by ARCHIVE_SCAN_LIMIT_PER_RULE', () => {
   const results = [];
   for (let i = 0; i < ARCHIVE_SCAN_LIMIT_PER_RULE + ARCHIVE_SEARCH_LIMIT; i++) {
     results.push(recentUnstarred());
@@ -280,7 +280,7 @@ test('archiveRule: scanning is bounded by ARCHIVE_SCAN_LIMIT_PER_RULE', () => {
   results.push(oldUnstarred());
   const batches = installGmail(results);
 
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     300
@@ -297,7 +297,7 @@ test('archiveRule: scanning is bounded by ARCHIVE_SCAN_LIMIT_PER_RULE', () => {
   );
 });
 
-test('archiveRule: archives only after all search pages are fetched (keeps offsets stable)', () => {
+test('archiveRule_: archives only after all search pages are fetched (keeps offsets stable)', () => {
   // アーカイブで in:inbox から外れると後続ページの offset がずれるため、
   // 全ページの走査が終わってからアーカイブする。
   const results = [];
@@ -305,7 +305,7 @@ test('archiveRule: archives only after all search pages are fetched (keeps offse
   for (let i = 0; i < 10; i++) results.push(oldUnstarred());
   installGmail(results);
 
-  archiveRule({ labelName: 'Newsletter', retentionDays: 30 }, RULE_NOW, 300);
+  archiveRule_({ labelName: 'Newsletter', retentionDays: 30 }, RULE_NOW, 300);
 
   const types = installGmail.calls.map((c) => c.type);
   const lastSearch = types.lastIndexOf('search');
@@ -313,14 +313,14 @@ test('archiveRule: archives only after all search pages are fetched (keeps offse
   assert.ok(firstArchive > lastSearch, 'no archive call may precede a search call');
 });
 
-test('archiveRule: duplicate thread across pages is archived only once', () => {
+test('archiveRule_: duplicate thread across pages is archived only once', () => {
   const dup = oldUnstarredWithId('dup');
   const results = [];
   for (let i = 0; i < ARCHIVE_SEARCH_LIMIT - 1; i++) results.push(recentUnstarred());
   results.push(dup, dup);
   const batches = installGmail(results);
 
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     300,
@@ -331,7 +331,7 @@ test('archiveRule: duplicate thread across pages is archived only once', () => {
   assert.deepEqual(batches.flat(), [dup]);
 });
 
-test('archiveRule: remaining <= 0 -> 0 archived, search NOT called (5.1)', () => {
+test('archiveRule_: remaining <= 0 -> 0 archived, search NOT called (5.1)', () => {
   let searched = false;
   globalThis.GmailApp = {
     search: () => {
@@ -340,7 +340,7 @@ test('archiveRule: remaining <= 0 -> 0 archived, search NOT called (5.1)', () =>
     },
     moveThreadsToArchive: () => {},
   };
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     0
@@ -351,11 +351,11 @@ test('archiveRule: remaining <= 0 -> 0 archived, search NOT called (5.1)', () =>
   assert.equal(searched, false);
 });
 
-test('archiveRule: batching -> each moveThreadsToArchive call <= ARCHIVE_BATCH_SIZE (3.1)', () => {
+test('archiveRule_: batching -> each moveThreadsToArchive call <= ARCHIVE_BATCH_SIZE (3.1)', () => {
   const valids = [];
   for (let i = 0; i < 150; i++) valids.push(oldUnstarred());
   const batches = installGmail(valids);
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     300
@@ -369,18 +369,18 @@ test('archiveRule: batching -> each moveThreadsToArchive call <= ARCHIVE_BATCH_S
   assert.equal(total, 150);
 });
 
-test('archiveRule: non-destructive -> only search + moveThreadsToArchive used (3.2, 3.3)', () => {
+test('archiveRule_: non-destructive -> only search + moveThreadsToArchive used (3.2, 3.3)', () => {
   // mock exposes ONLY the two allowed methods; any other call throws.
   const valids = [oldUnstarred(), oldUnstarred()];
   installGmail(valids);
   assert.doesNotThrow(() => {
-    archiveRule({ labelName: 'Newsletter', retentionDays: 30 }, RULE_NOW, 300);
+    archiveRule_({ labelName: 'Newsletter', retentionDays: 30 }, RULE_NOW, 300);
   });
 });
 
-test('archiveRule: returns correct ArchiveResult shape', () => {
+test('archiveRule_: returns correct ArchiveResult shape', () => {
   installGmail([oldUnstarred()]);
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     300
@@ -395,7 +395,7 @@ test('archiveRule: returns correct ArchiveResult shape', () => {
   assert.equal(typeof result.candidateCount, 'number');
 });
 
-// --- archiveRule dedup via seenThreadIds (6.7, 6.8) ---
+// --- archiveRule_ dedup via seenThreadIds (6.7, 6.8) ---
 
 // fake GmailThread with an id, for the dedup path.
 function fakeThreadWithId(id, lastDateISO, starred) {
@@ -414,13 +414,13 @@ function oldUnstarredWithId(id) {
   );
 }
 
-test('archiveRule: pre-seeded seenThreadIds excludes that thread from archive/count (6.8)', () => {
+test('archiveRule_: pre-seeded seenThreadIds excludes that thread from archive/count (6.8)', () => {
   const t1 = oldUnstarredWithId('t1');
   const t2 = oldUnstarredWithId('t2');
   const batches = installGmail([t1, t2]);
   const seen = new Set(['t1']);
 
-  const result = archiveRule(
+  const result = archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     300,
@@ -435,13 +435,13 @@ test('archiveRule: pre-seeded seenThreadIds excludes that thread from archive/co
   assert.equal(batches[0][0], t2);
 });
 
-test('archiveRule: archived thread ids are added to seenThreadIds (6.8)', () => {
+test('archiveRule_: archived thread ids are added to seenThreadIds (6.8)', () => {
   const t1 = oldUnstarredWithId('a1');
   const t2 = oldUnstarredWithId('a2');
   installGmail([t1, t2]);
   const seen = new Set();
 
-  archiveRule(
+  archiveRule_(
     { labelName: 'Newsletter', retentionDays: 30 },
     RULE_NOW,
     300,
@@ -453,14 +453,14 @@ test('archiveRule: archived thread ids are added to seenThreadIds (6.8)', () => 
   assert.equal(seen.size, 2);
 });
 
-test('archiveRule: shared seenThreadIds across calls prevents double-count (parent/child, 6.8)', () => {
+test('archiveRule_: shared seenThreadIds across calls prevents double-count (parent/child, 6.8)', () => {
   // Same thread object hit by both parent and child rule.
   const shared = oldUnstarredWithId('shared');
 
   // First (parent) call.
   const batches1 = installGmail([shared]);
   const seen = new Set();
-  const r1 = archiveRule(
+  const r1 = archiveRule_(
     { labelName: '仕事', retentionDays: 30 },
     RULE_NOW,
     300,
@@ -471,7 +471,7 @@ test('archiveRule: shared seenThreadIds across calls prevents double-count (pare
 
   // Second (child) call sees the same thread again but it's already in seen.
   const batches2 = installGmail([shared]);
-  const r2 = archiveRule(
+  const r2 = archiveRule_(
     { labelName: '仕事/案件A', retentionDays: 30 },
     RULE_NOW,
     300,
@@ -482,26 +482,26 @@ test('archiveRule: shared seenThreadIds across calls prevents double-count (pare
   assert.equal(seen.size, 1);
 });
 
-// --- listUserLabelNames (6.1) ---
+// --- listUserLabelNames_ (6.1) ---
 
-test('listUserLabelNames: maps label objects to name strings (6.1)', () => {
+test('listUserLabelNames_: maps label objects to name strings (6.1)', () => {
   globalThis.GmailApp = {
     getUserLabels: () => [
       { getName: () => '仕事' },
       { getName: () => '仕事/案件A' },
     ],
   };
-  assert.deepEqual(listUserLabelNames(), ['仕事', '仕事/案件A']);
+  assert.deepEqual(listUserLabelNames_(), ['仕事', '仕事/案件A']);
 });
 
-test('listUserLabelNames: empty label list -> empty array (6.1)', () => {
+test('listUserLabelNames_: empty label list -> empty array (6.1)', () => {
   globalThis.GmailApp = { getUserLabels: () => [] };
-  assert.deepEqual(listUserLabelNames(), []);
+  assert.deepEqual(listUserLabelNames_(), []);
 });
 
-// --- archiveRule: 二重引用符を含むラベル名は検索クエリを組めないためスキップ ---
+// --- archiveRule_: 二重引用符を含むラベル名は検索クエリを組めないためスキップ ---
 
-test('archiveRule: label containing double quote is skipped without searching', () => {
+test('archiveRule_: label containing double quote is skipped without searching', () => {
   let searched = false;
   globalThis.GmailApp = {
     search: () => {
@@ -517,7 +517,7 @@ test('archiveRule: label containing double quote is skipped without searching', 
   console.log = (line) => lines.push(String(line));
   let result;
   try {
-    result = archiveRule(
+    result = archiveRule_(
       { labelName: 'Say "hi"', retentionDays: 30 },
       RULE_NOW,
       300

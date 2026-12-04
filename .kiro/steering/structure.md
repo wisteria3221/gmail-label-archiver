@@ -27,7 +27,7 @@
 
 - **ソースファイル**: PascalCase（`Constants.js` / `Config.js` / `Archiver.js` / `SheetSync.js` / `Main.js`）。サービス相当の責務単位。
 - **テストファイル**: `<Source>.test.js`（対応するソースと同名 + `.test`）。ファイル横断の結合テストのみ `Integration.test.js`。
-- **関数**: lowerCamelCase（`archiveLabeledThreads` / `readArchiveRules` / `buildQuery`）。ファイル内専用の補助関数は末尾アンダースコア（`findHeaderColumn_`）。
+- **関数**: lowerCamelCase（`archiveLabeledThreads` / `readArchiveRules_` / `buildQuery_`）。GAS エントリ（エディタから実行・トリガー対象）以外のトップレベル関数は末尾 `_`（エディタの実行メニューに出さない）。
 - **定数**: UPPER_SNAKE_CASE（`MAX_THREADS_PER_RUN`）。Script Property キーは `PROP_` 接頭辞、ヘッダ名は `HEADER_` 接頭辞。
 
 ## モジュール / エクスポートのパターン
@@ -45,7 +45,7 @@ if (typeof module !== 'undefined' && module.exports) {
 - **一方向依存を守る**: 下位レイヤは上位を参照しない（`Constants` ← `Config` ← `Archiver` ← `SheetSync` ← `Main`）。新しい共有定数は `Constants.js` に追加する（マジックナンバーをファイル内に直書きしない）。
 - **純粋関数を分離する**: GAS API（`GmailApp` 等）に触れない判定・整形ロジックは純粋関数として切り出し、テスト容易性を確保する。
 - **JSDoc で契約を明示する**: `@typedef` / `@param` / `@returns` と前提条件・要件参照を関数の上に記述する。
-- **ログ形式を踏襲する**: 新規ログは絵文字 + タグ + 日本語の既存パターンに合わせ、`console.log` 経由（`logLine` / `logSummary` パターン）で出力する。
+- **ログ形式を踏襲する**: 新規ログは絵文字 + タグ + 日本語の既存パターンに合わせ、`console.log` 経由（`logLine_` / `logSummary_` パターン）で出力する。
 
 ---
 _ファイルツリーではなくパターンを記述する。パターンに沿った新規ファイルは更新を要しない_
