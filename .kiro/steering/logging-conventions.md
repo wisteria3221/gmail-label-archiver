@@ -15,10 +15,10 @@
 - **理由**: GAS V8 ランタイムでは `console.log` も `Logger.log` も同じ Cloud Logging（実行ログ）へ書き込まれる。両方を呼ぶと同一行が二重出力される。出力先を `console.log` 一本に絞ることで二重出力を防ぐ。
 - Node のテスト環境でも `console.log` は 1 回だけ出力されるため、GAS / Node 双方で挙動が揃う。
 
-直接 `console.log` を散在させず、専用のログ関数（`logLine` / `logSummary` など）を経由する。これらは `typeof console !== 'undefined' && console.log` をガードしてから出力する。
+直接 `console.log` を散在させず、専用のログ関数（`Logging.js` の `logLine_`、およびそれを使う `logSummary` など）を経由する。`logLine_` は `typeof console !== 'undefined' && console.log` をガードしてから出力する。
 
 ```js
-function logLine(line) {
+function logLine_(line) {
   if (typeof console !== 'undefined' && console.log) {
     console.log(line);
   }
@@ -59,11 +59,11 @@ function logLine(line) {
 '✅ [移行完了] 設定シートを新しい形式に移行しました: 対象にチェック ' + result.migratedCheckedCount + '件';
 '✅ [同期完了] ラベル一覧を同期しました: 追加 ' + result.appendedCount + '件 / Gmail に存在しない ' + result.missingCount + '件';
 
-// エラー（⚠️）— 例外メッセージは errorMessage(err) で安全に文字列化して付加
-'⚠️ [エラー] ラベル「' + rule.labelName + '」の処理中にエラーが発生しました: ' + errorMessage(err);
+// エラー（⚠️）— 例外メッセージは errorMessage_(err) で安全に文字列化して付加
+'⚠️ [エラー] ラベル「' + rule.labelName + '」の処理中にエラーが発生しました: ' + errorMessage_(err);
 
 // 日次実行冒頭の同期失敗（⚠️）— 継続することと、終了時にエラーにすることを本文で伝える
-'⚠️ [エラー] ラベル一覧の同期に失敗しました。現在の設定でアーカイブを続行し、終了時にエラーとして通知します: ' + errorMessage(err);
+'⚠️ [エラー] ラベル一覧の同期に失敗しました。現在の設定でアーカイブを続行し、終了時にエラーとして通知します: ' + errorMessage_(err);
 
 // スキップ（ℹ️）
 'ℹ️ [スキップ] 対象のルールが無いため、処理を実行しませんでした。';
@@ -76,7 +76,7 @@ function logLine(line) {
 
 - 絵文字と `[タグ]` は半角スペースで区切り、`[タグ]` の直後も半角スペース 1 つ。
 - 本文は日本語。ラベル名は `「...」` で囲む。件数は `N件` の形で末尾に数値を添える。
-- 例外メッセージはそのまま連結せず `errorMessage(err)` を通す（`Error` 以外も安全に文字列化するため）。
+- 例外メッセージはそのまま連結せず `errorMessage_(err)` を通す（`Error` 以外も安全に文字列化するため）。
 - 新しいタグを足す場合も「絵文字 + `[日本語タグ]`」の形を守り、上の語彙（完了 / サマリ / エラー / スキップ）と整合させる。意味が重複するタグを増やさない。
 
 ## エラーハンドリングとログの対応

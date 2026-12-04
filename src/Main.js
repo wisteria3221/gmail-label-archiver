@@ -65,9 +65,9 @@ function archiveLabeledThreads() {
     logSyncResult(syncLabelSheet());
   } catch (err) {
     syncFailed = true;
-    logLine(
+    logLine_(
       '⚠️ [エラー] ラベル一覧の同期に失敗しました。現在の設定でアーカイブを続行し、終了時にエラーとして通知します: ' +
-        errorMessage(err)
+        errorMessage_(err)
     );
   }
 
@@ -79,16 +79,16 @@ function archiveLabeledThreads() {
     rules = config.rules;
     invalidLabels = config.invalidLabels || [];
   } catch (err) {
-    logLine(
+    logLine_(
       '⚠️ [エラー] 設定の読み取りに失敗したため処理を中止しました（設定内容を確認してください）: ' +
-        errorMessage(err)
+        errorMessage_(err)
     );
     throw err;
   }
 
   // チェックありで保持日数が無効な行は、ラベルごとに 1 行ログしてスキップする（3.5、throw しない）。
   for (let i = 0; i < invalidLabels.length; i++) {
-    logLine(
+    logLine_(
       'ℹ️ [スキップ] ラベル「' +
         invalidLabels[i] +
         '」は対象にチェックがありますが、保持日数が無効なためスキップしました（正の整数を入力してください）。'
@@ -98,7 +98,7 @@ function archiveLabeledThreads() {
   // 2. 明示ルール 0 件 → ラベル取得・展開を行わず短絡終了（1.3, 3.8、Gmail 往復なし）。
   //    同期に失敗していた場合は、return の代わりに throw して失敗通知を発火させる（6.1）。
   if (!rules || rules.length === 0) {
-    logLine('ℹ️ [スキップ] 対象のルールが無いため、処理を実行しませんでした。');
+    logLine_('ℹ️ [スキップ] 対象のルールが無いため、処理を実行しませんでした。');
     if (syncFailed) {
       throw new Error(buildFailureMessage(true, 0));
     }
@@ -111,9 +111,9 @@ function archiveLabeledThreads() {
   try {
     labelNames = listUserLabelNames();
   } catch (err) {
-    logLine(
+    logLine_(
       '⚠️ [エラー] ラベル一覧の取得に失敗したため処理を中止しました: ' +
-        errorMessage(err)
+        errorMessage_(err)
     );
     throw err;
   }
@@ -141,11 +141,11 @@ function archiveLabeledThreads() {
     } catch (err) {
       errorCount += 1;
       failed[i] = true;
-      logLine(
+      logLine_(
         '⚠️ [エラー] ラベル「' +
           rule.labelName +
           '」の処理中にエラーが発生しました: ' +
-          errorMessage(err)
+          errorMessage_(err)
       );
       return 0;
     }
@@ -186,7 +186,7 @@ function archiveLabeledThreads() {
   }
 
   // 5. 実行サマリを標準ログへ出力（5.4）。
-  logLine(
+  logLine_(
     '📊 [サマリ] ルール ' +
       rules.length +
       '件中 処理成功 ' +
@@ -223,7 +223,7 @@ function syncLabels() {
   try {
     result = syncLabelSheet();
   } catch (err) {
-    logLine('⚠️ [エラー] ラベル一覧の同期に失敗しました: ' + errorMessage(err));
+    logLine_('⚠️ [エラー] ラベル一覧の同期に失敗しました: ' + errorMessage_(err));
     throw err;
   }
   logSyncResult(result);
@@ -237,13 +237,13 @@ function syncLabels() {
  */
 function logSyncResult(result) {
   if (result.migrated) {
-    logLine(
+    logLine_(
       '✅ [移行完了] 設定シートを新しい形式に移行しました: 対象にチェック ' +
         result.migratedCheckedCount +
         '件'
     );
   }
-  logLine(
+  logLine_(
     '✅ [同期完了] ラベル一覧を同期しました: 追加 ' +
       result.appendedCount +
       '件 / Gmail に存在しない ' +
@@ -310,33 +310,6 @@ function removeAllTriggers() {
       ScriptApp.deleteTrigger(trigger);
     }
   }
-}
-
-/**
- * 1 行を標準ログへ出力する（5.4）。出力先は `console.log` に統一する。
- * GAS の V8 ランタイムでは `console.log` も `Logger.log` も同じ Cloud Logging
- * （実行ログ）へ書き込まれるため、両方を呼ぶと同一行が二重出力される。これを
- * 避けるため `Logger.log` には出力しない（Node/GAS 双方で 1 回のみ）。
- *
- * @param {string} line
- */
-function logLine(line) {
-  if (typeof console !== 'undefined' && console.log) {
-    console.log(line);
-  }
-}
-
-/**
- * 例外からログ用メッセージを取り出す（Error 以外も安全に文字列化）。
- *
- * @param {*} err
- * @returns {string}
- */
-function errorMessage(err) {
-  if (err && typeof err.message === 'string') {
-    return err.message;
-  }
-  return String(err);
 }
 
 // Node-only export guard: GAS では `module` が未定義のため評価されない。

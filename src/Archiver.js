@@ -166,10 +166,8 @@ function archiveRule(rule, now, remaining, seenThreadIds) {
 }
 
 /**
- * ルール処理結果の 1 行サマリを標準ログへ出力する（5.4）。出力先は
- * `console.log` に統一する。GAS の V8 ランタイムでは `console.log` も
- * `Logger.log` も同じ Cloud Logging（実行ログ）へ書き込まれるため、両方を
- * 呼ぶと同一行が二重出力される。これを避けるため `Logger.log` には出力しない。
+ * ルール処理結果の 1 行サマリを標準ログへ出力する（5.4）。出力は `Logging.js` の
+ * `logLine_`（`console.log` のみ。`Logger.log` には出力しない）を経由する。
  *
  * @param {string} labelName
  * @param {number} archivedCount
@@ -184,14 +182,12 @@ function logSummary(labelName, archivedCount, candidateCount) {
     '件 / 候補 ' +
     candidateCount +
     '件';
-  if (typeof console !== 'undefined' && console.log) {
-    console.log(line);
-  }
+  logLine_(line);
 }
 
 /**
  * 二重引用符を含むラベル名をスキップした旨を標準ログへ出力する（出力先は
- * `logSummary` と同じく `console.log` に統一）。
+ * `logSummary` と同じく `logLine_` 経由）。
  *
  * @param {string} labelName
  */
@@ -200,9 +196,7 @@ function logLabelSkipped(labelName) {
     'ℹ️ [スキップ] ラベル「' +
     labelName +
     '」は名前に二重引用符 (") を含み検索できないため、処理をスキップしました（ラベル名の変更を検討してください）。';
-  if (typeof console !== 'undefined' && console.log) {
-    console.log(line);
-  }
+  logLine_(line);
 }
 
 /**

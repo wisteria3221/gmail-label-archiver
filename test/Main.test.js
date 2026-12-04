@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 
 const Constants = require('../src/Constants.js');
 Object.assign(globalThis, Constants);
+Object.assign(globalThis, require('../src/Logging.js'));
 
 // 統合タスク（6.5）: archiveLabeledThreads は listUserLabelNames + expandRules も
 // 呼ぶ。expandRules は Config.js の実装をそのまま利用し、listUserLabelNames は
