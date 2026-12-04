@@ -22,8 +22,10 @@
  * - `MAX_THREADS_PER_RUN`（Constants）: 実行全体の処理上限。
  * - `runRulesWithinBudget_(rules, totalBudget, runOne, hooks)`（RuleRunner）: 予算を公平配分しながら
  *   各ルールを `runOne` で処理し、`{ remaining, archivedByRule, attempted, failed, errorCount }` を返す
- *   純粋関数（5.1, 5.2）。失敗は `hooks.onError(rule, err)` でその場で通知する。
+ *   GAS API に依存しないロジック（副作用は渡されたコールバックのみ、5.1, 5.2）。失敗は
+ *   `hooks.onError(rule, err)` でその場で通知する。
  * - `formatRunSummary_(rules, runResult)`（RuleRunner）: 実行サマリの 1 行を組み立てる（5.4）。
+ * - `logLine_(line)` / `errorMessage_(err)`（Logging）: ログ 1 行の出力と例外メッセージの文字列化。
  *
  * 失敗時の方針: GAS のトリガー失敗通知メールは例外送出時にしか送られないため、
  * 構成不備・ラベル一覧取得失敗はログ後に再 throw し、シート同期の失敗とルール単位のエラーは

@@ -24,7 +24,7 @@ TypeScript は使わず、純粋な JavaScript + JSDoc で型を表現する。`
 ### コード品質
 
 - リンタ/フォーマッタの自動化設定は未導入。既存の整形（2 スペースインデント、セミコロン、文字列連結スタイル）に揃える。
-- 副作用のある GAS API 依存関数と、純粋関数（`validateRow_` / `buildQuery_` / `isOlderThan_` / `hasStar_` / `collectExplicitRules_` / `planSheetSync_`）を意図的に分離し、純粋関数をテスト容易にする。
+- 副作用のある GAS API 依存関数と、純粋関数（`validateRow_` / `buildQuery_` / `isOlderThan_` / `hasStar_` / `collectExplicitRules_` / `planSheetSync_` / `formatRunSummary_`）を意図的に分離し、純粋関数をテスト容易にする。
 - 実行ログは絵文字 + タグ付きの日本語に統一（例: `✅ [アーカイブ完了]`、`⚠️ [エラー]`、`📊 [サマリ]`）。出力は `console.log` のみに統一し `Logger.log` は使わない（V8 では両者が同一の Cloud Logging に書き込まれ二重出力になるため）。
 
 ### テスト

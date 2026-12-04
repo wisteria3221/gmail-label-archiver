@@ -42,7 +42,7 @@ function logLine_(line) {
 | `✅ [アーカイブ完了]` | ルール単位のアーカイブ結果（件数報告） | `logSummary_`（Archiver.js） |
 | `✅ [移行完了]` | 旧形式シートを新形式へ移行した旨とチェック済みにした行数（移行したときだけ） | `logSyncResult_`（Main.js、`archiveLabeledThreads` / `syncLabels` から） |
 | `✅ [同期完了]` | ラベル一覧の同期結果（追加件数・Gmail に存在しない行数）。同期成功のたびに 1 行 | `logSyncResult_`（Main.js、`archiveLabeledThreads` / `syncLabels` から） |
-| `📊 [サマリ]` | 実行全体のサマリ（処理ルール数・エラー数・残予算） | `archiveLabeledThreads`（Main.js） |
+| `📊 [サマリ]` | 実行全体のサマリ（処理ルール数・エラー数・残予算） | `formatRunSummary_`（RuleRunner.js）で整形し `archiveLabeledThreads`（Main.js）が出力 |
 | `⚠️ [エラー]` | ラベル一覧の同期失敗・設定読取失敗・ラベル一覧取得失敗・ルール単位の処理失敗 | `archiveLabeledThreads`・`syncLabels`（Main.js） |
 | `ℹ️ [スキップ]` | 対象ルール 0 件・チェックありで保持日数が無効な行・検索できないラベル名などで処理を行わなかった旨 | `archiveLabeledThreads`（Main.js）、`logLabelSkipped_`（Archiver.js） |
 
