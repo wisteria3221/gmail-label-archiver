@@ -2,8 +2,6 @@ node_modules/
 .clasprc.json
 .DS_Store
 .claude/settings.local.json
-.kiro/*
-!.kiro/steering/
 
 # 並列サブエージェント用の作業ツリー
 .claude/worktrees/
