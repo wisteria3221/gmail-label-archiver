@@ -83,7 +83,8 @@ function hasStar_(thread) {
  *    最新メッセージ日時が保持日数を超え（`isOlderThan_`）かつ非スター（`!hasStar_`）
  *    かつ `seenThreadIds` に未出のスレッドのみ確定対象とする（検索の近似フィルタを
  *    補正し、親子両ラベル付きスレッドやページ間の重複を防ぐ）。
- *    確定した各スレッドの ID を `seenThreadIds` に追記する（6.8）。
+ *    アーカイブに成功したバッチのスレッド ID だけを `seenThreadIds` に追記する（6.8。
+ *    検索・アーカイブが途中で失敗した場合、未アーカイブのスレッドを他ルールで拾えるようにする）。
  * 4. 確定対象は残予算 `remaining` 件まで（`archivedCount ≤ remaining`、5.1）。
  * 5. 全ページの走査後に `ARCHIVE_BATCH_SIZE`（100）単位で `GmailApp.moveThreadsToArchive`
  *    を呼ぶ（走査途中でアーカイブすると `in:inbox` から外れて offset がずれるため）。
@@ -118,6 +119,9 @@ function archiveRule_(rule, now, remaining, seenThreadIds) {
   //      seenThreadIds 未出、2.2/2.5/2.6/6.8）。
   const query = buildQuery_(rule);
   const targets = [];
+  // この呼び出しで確定したスレッド ID（ページ間の重複防止用）。共有集合へは
+  // アーカイブに成功したバッチの分だけ追記する（失敗分を他ルールで拾えるように、6.8）。
+  const pickedIds = new Set();
   let candidateCount = 0;
   while (
     targets.length < remaining &&
@@ -136,10 +140,11 @@ function archiveRule_(rule, now, remaining, seenThreadIds) {
       if (
         isOlderThan_(thread.getLastMessageDate(), rule.retentionDays, now) &&
         !hasStar_(thread) &&
-        !seenThreadIds.has(id)
+        !seenThreadIds.has(id) &&
+        !pickedIds.has(id)
       ) {
         targets.push(thread);
-        seenThreadIds.add(id);
+        pickedIds.add(id);
       }
     }
 
@@ -151,7 +156,11 @@ function archiveRule_(rule, now, remaining, seenThreadIds) {
 
   // 5–6. 全ページ走査後に 100 件単位で標準アーカイブ。対象 0 件なら呼ばない（2.4/3.4）。
   for (let i = 0; i < targets.length; i += ARCHIVE_BATCH_SIZE) {
-    GmailApp.moveThreadsToArchive(targets.slice(i, i + ARCHIVE_BATCH_SIZE));
+    const batch = targets.slice(i, i + ARCHIVE_BATCH_SIZE);
+    GmailApp.moveThreadsToArchive(batch);
+    for (let b = 0; b < batch.length; b++) {
+      seenThreadIds.add(batch[b].getId());
+    }
   }
 
   const archivedCount = targets.length;

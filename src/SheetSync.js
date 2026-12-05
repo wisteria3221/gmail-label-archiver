@@ -4,7 +4,7 @@
  * Google Apps Script ランタイムでは全 `src/*.js` が 1 つのグローバルスコープに
  * 連結されるため、ここで宣言する top-level 関数はそのままグローバル公開される。
  *
- * 依存レイヤ: Constants → Config → Archiver → SheetSync → Main。
+ * 依存レイヤ: Constants → Logging → Config → Archiver → SheetSync → RuleRunner → Main。
  * 利用してよいのは自分より左のファイルの関数・定数のみ（Config の `validateRow_` など）。
  * シートの「読み取り」は Config、「書き込み」はこのファイルが担う。
  *
