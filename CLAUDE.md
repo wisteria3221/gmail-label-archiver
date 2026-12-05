@@ -2,6 +2,18 @@
 
 Kiro-style Spec-Driven Development on an agentic SDLC
 
+## Project Quick Reference (gmail-label-archiver)
+
+Google Apps Script app that archives labeled Gmail threads per a settings spreadsheet. Details: `.kiro/steering/{product,tech,structure}.md` — read `structure.md` before any code change, even outside spec work.
+
+- Test: `npm test` (runs `node --test "test/**/*.test.js"`; `test/helpers/` holds shared GAS fakes, not tests). No build, no lint, no npm deps.
+- **Pushing to `main` deploys to GAS immediately** (GitHub Actions: test → `clasp push --force`). Confirm with the user before pushing to `main`.
+- Commits must use the GitHub noreply email (`git config user.email wisteria3221@users.noreply.github.com`); a private email makes the push get rejected (email privacy).
+- GAS gotchas:
+  - All `src/*.js` share one global scope (no import). Every top-level function except the 4 entry points (`archiveLabeledThreads`, `syncLabels`, `setupDailyTrigger`, `removeAllTriggers`) must end with `_` so it stays out of the editor's Run menu.
+  - Each src file ends with the `module.exports` guard; tests `require` it and put the exports on `globalThis`. When adding a src file, wire it into the tests that load its dependents (`Integration.test.js` loads every file in layer order).
+  - Log via `logLine_` (console.log only; never `Logger.log`, it double-logs).
+
 ## Project Context
 
 ### Paths

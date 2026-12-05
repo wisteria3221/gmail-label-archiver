@@ -2,7 +2,7 @@
 
 ## アーキテクチャ
 
-Google Apps Script (GAS) の単一プロジェクト。`src/*.js` は GAS ランタイム上で 1 つのグローバルスコープに連結され、各ファイルの top-level 関数がそのままグローバル公開される。サービス境界は「ファイル単位の責務分割」で表現する（クラスやモジュールではなく、Constants → Config → Archiver → SheetSync → Main の一方向依存レイヤ）。日次の時間トリガーまたは手動実行からエントリ `archiveLabeledThreads`（冒頭でラベル一覧を設定シートへ同期してからアーカイブ）が起動するイベント駆動型。同期だけを行う手動エントリ `syncLabels` もある。
+Google Apps Script (GAS) の単一プロジェクト。`src/*.js` は GAS ランタイム上で 1 つのグローバルスコープに連結され、各ファイルの top-level 関数がそのままグローバル公開される。サービス境界は「ファイル単位の責務分割」で表現する（クラスやモジュールではなく、Constants → Logging → Config → Archiver → SheetSync → RuleRunner → Main の一方向依存レイヤ）。日次の時間トリガーまたは手動実行からエントリ `archiveLabeledThreads`（冒頭でラベル一覧を設定シートへ同期してからアーカイブ）が起動するイベント駆動型。同期だけを行う手動エントリ `syncLabels` もある。
 
 ## コア技術
 
