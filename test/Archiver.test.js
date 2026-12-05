@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { fakeUserLabels } = require('./helpers/gasFakes.js');
 
 const Constants = require('../src/Constants.js');
 Object.assign(globalThis, Constants);
@@ -486,12 +487,7 @@ test('archiveRule_: shared seenThreadIds across calls prevents double-count (par
 // --- listUserLabelNames_ (6.1) ---
 
 test('listUserLabelNames_: maps label objects to name strings (6.1)', () => {
-  globalThis.GmailApp = {
-    getUserLabels: () => [
-      { getName: () => '仕事' },
-      { getName: () => '仕事/案件A' },
-    ],
-  };
+  globalThis.GmailApp = { getUserLabels: () => fakeUserLabels(['仕事', '仕事/案件A']) };
   assert.deepEqual(listUserLabelNames_(), ['仕事', '仕事/案件A']);
 });
 

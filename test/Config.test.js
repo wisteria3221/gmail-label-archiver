@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { fakePropertiesService, fakeSpreadsheetApp, installGasGlobals } = require('./helpers/gasFakes.js');
 
 const Constants = require('../src/Constants.js');
 // Hoist constant names (PROP_SPREADSHEET_ID, etc.) to global so Config.js
@@ -18,19 +19,15 @@ const { openConfigSheet_, resolveColumns_, labelKey_ } = require('../src/Config.
  *   sheets — map of sheet name -> 2D values array (name absent => getSheetByName returns null)
  */
 function setupGas({ props, sheets }) {
-  globalThis.PropertiesService = {
-    getScriptProperties: () => ({
-      getProperty: (k) => (k in props ? props[k] : null),
+  installGasGlobals({
+    PropertiesService: fakePropertiesService(props),
+    // 読み取り専用のため、渡した配列をそのまま返す最小のシートで足りる（同一性を検証するテストがあるため
+    // コピーを返す FakeSheet は使わない）。
+    SpreadsheetApp: fakeSpreadsheetApp((id, name) => {
+      const data = sheets[name];
+      return data ? { getDataRange: () => ({ getValues: () => data }) } : null;
     }),
-  };
-  globalThis.SpreadsheetApp = {
-    openById: () => ({
-      getSheetByName: (name) => {
-        const data = sheets[name];
-        return data ? { getDataRange: () => ({ getValues: () => data }) } : null;
-      },
-    }),
-  };
+  });
 }
 
 test('validateRow_: valid row with string days returns ArchiveRule', () => {

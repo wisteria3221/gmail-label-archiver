@@ -15,6 +15,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {
+  FakeSheet,
+  fakePropertiesService,
+  fakeSpreadsheetApp,
+  fakeLockService,
+  fakeUserLabels,
+  installGasGlobals,
+} = require('./helpers/gasFakes.js');
 
 // GAS と同じ順で全 src を 1 つのグローバルスコープに載せる。
 Object.assign(globalThis, require('../src/Constants.js'));
@@ -31,122 +39,18 @@ const MS_PER_DAY_TEST = 86400000;
 // GAS サービスのフェイク
 // ---------------------------------------------------------------------------
 
-/**
- * メモリ上の 2 次元配列で Sheet / Range の一部 API を再現するフェイク
- * （test/SheetSync.test.js の FakeSheet と同じ Sheets の意味論）。
- */
-class FakeSheet {
-  constructor(cells) {
-    this.cells = cells.map((r) => r.slice());
-    this.validations = [];
-  }
-
-  getLastRow() {
-    for (let r = this.cells.length - 1; r >= 0; r--) {
-      if (this.cells[r].some((v) => v !== '' && v !== undefined)) return r + 1;
-    }
-    return 0;
-  }
-
-  getLastColumn() {
-    let last = 0;
-    this.cells.forEach((row) => {
-      for (let c = row.length - 1; c >= 0; c--) {
-        if (row[c] !== '' && row[c] !== undefined) {
-          last = Math.max(last, c + 1);
-          break;
-        }
-      }
-    });
-    return last;
-  }
-
-  snapshot() {
-    const rows = Math.max(this.getLastRow(), 1);
-    const cols = Math.max(this.getLastColumn(), 1);
-    const out = [];
-    for (let r = 0; r < rows; r++) {
-      const row = [];
-      for (let c = 0; c < cols; c++) {
-        const v = (this.cells[r] || [])[c];
-        row.push(v === undefined ? '' : v);
-      }
-      out.push(row);
-    }
-    return out;
-  }
-
-  getDataRange() {
-    return { getValues: () => this.snapshot() };
-  }
-
-  setCell_(r, c, v) {
-    while (this.cells.length <= r) this.cells.push([]);
-    const row = this.cells[r];
-    while (row.length <= c) row.push('');
-    row[c] = v;
-  }
-
-  getRange(row, col, numRows, numCols) {
-    assert.ok(row >= 1 && col >= 1 && numRows >= 1 && numCols >= 1, 'getRange の引数が不正');
-    return {
-      setValues: (values) => {
-        assert.equal(values.length, numRows, 'setValues の行数が範囲と一致');
-        values.forEach((v) => assert.equal(v.length, numCols, 'setValues の列数が範囲と一致'));
-        values.forEach((v, i) =>
-          v.forEach((cell, j) => {
-            let stored = cell;
-            if (typeof cell === 'string' && cell.charAt(0) === "'") {
-              stored = cell.slice(1); // 文字列として保存する印
-            } else if (typeof cell === 'string' && /^-?\d+(\.\d+)?$/.test(cell)) {
-              stored = Number(cell); // Sheets の自動変換
-            } else if (typeof cell === 'string' && cell.charAt(0) === '=') {
-              stored = '#FORMULA'; // 数式として解釈される
-            }
-            this.setCell_(row - 1 + i, col - 1 + j, stored);
-          }),
-        );
-      },
-      setDataValidation: (rule) => {
-        this.validations.push({ row, col, numRows, numCols, rule });
-      },
-    };
-  }
-
-  insertColumnBefore(col) {
-    this.cells.forEach((row) => {
-      while (row.length < col - 1) row.push('');
-      row.splice(col - 1, 0, '');
-    });
-  }
-}
+// シートのフェイク（Sheets の値の意味論）と SpreadsheetApp / PropertiesService / LockService の
+// フェイクは test/helpers/gasFakes.js を SheetSync.test.js と共有する。
 
 /** SpreadsheetApp / PropertiesService / LockService を、spreadsheetId → sheet の対応で差し替える。 */
 function installSheetServices(sheetsById, currentId) {
-  globalThis.PropertiesService = {
-    getScriptProperties: () => ({
-      getProperty: (k) => (k === PROP_SPREADSHEET_ID ? currentId() : null),
-    }),
-  };
-  globalThis.SpreadsheetApp = {
-    openById: (id) => ({
-      getSheetByName: (name) => (name === DEFAULT_SHEET_NAME ? sheetsById[id] || null : null),
-    }),
-    newDataValidation: () => {
-      let rule = null;
-      const builder = {
-        requireCheckbox: () => {
-          rule = { criteria: 'CHECKBOX' };
-          return builder;
-        },
-        build: () => rule,
-      };
-      return builder;
-    },
-  };
-  globalThis.LockService = {
-    getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }),
-  };
+  installGasGlobals({
+    PropertiesService: fakePropertiesService((k) => (k === PROP_SPREADSHEET_ID ? currentId() : null)),
+    SpreadsheetApp: fakeSpreadsheetApp((id, name) =>
+      name === DEFAULT_SHEET_NAME ? sheetsById[id] || null : null,
+    ),
+    LockService: fakeLockService().service,
+  });
 }
 
 /**
@@ -165,7 +69,7 @@ function installGmail(labelNames, threadSpecs, now) {
   }));
   const gmail = { queries: [], archivedIds: [] };
   globalThis.GmailApp = {
-    getUserLabels: () => labelNames.map((n) => ({ getName: () => n })),
+    getUserLabels: () => fakeUserLabels(labelNames),
     search: (query, start, max) => {
       gmail.queries.push(query);
       const m = /^label:"([^"]*)" in:inbox -is:starred older_than:(\d+)d$/.exec(query);
