@@ -13,7 +13,7 @@
 
 ### テスト
 **場所**: `/test/`
-**役割**: `src/` の各ファイルに 1 対 1 対応する単体テスト（`<Source>.test.js`）。`node --test` で実行。GAS API 依存部はテスト内のフェイクで代替し、純粋関数は直接検証。例外として、複数ファイルをまたぐ結合テスト（旧形式シートの移行から日次実行までを通す等）は `Integration.test.js` に置く。
+**役割**: `src/` の各ファイルに 1 対 1 対応する単体テスト（`<Source>.test.js`）。`node --test` で実行。GAS API 依存部はフェイクで代替し、純粋関数は直接検証。複数のテストファイルで共有する GAS フェイク（シート・`PropertiesService` / `SpreadsheetApp` / `LockService`・`globalThis` への載せ替え等）は `test/helpers/` に置く（テストファイルではないため `npm test` の対象外）。テスト固有の振る舞いのフェイクは各テスト内に書く。例外として、複数ファイルをまたぐ結合テスト（旧形式シートの移行から日次実行までを通す等）は `Integration.test.js` に置く。
 
 ### ドキュメント
 **場所**: `/docs/`
