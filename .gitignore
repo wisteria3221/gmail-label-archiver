@@ -5,6 +5,9 @@ node_modules/
 .kiro/*
 !.kiro/steering/
 
+# 並列サブエージェント用の作業ツリー
+.claude/worktrees/
+
 # ローカル用 clasp プロジェクトファイル（実 scriptId を含むためコミットしない）
 .clasp.json.local
 

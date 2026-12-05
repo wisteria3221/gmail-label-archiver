@@ -70,6 +70,9 @@ const TRIGGER_HOUR = 3;
 /** 親子ラベルの階層区切り文字。子孫判定の前方一致に使用。 */
 const LABEL_HIERARCHY_SEPARATOR = '/';
 
+/** 1 日のミリ秒数（経過日数換算用）。 */
+const MS_PER_DAY = 86400000;
+
 // Node-only export guard: GAS では `module` が未定義のため評価されない。
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
@@ -92,5 +95,6 @@ if (typeof module !== 'undefined' && module.exports) {
     TRIGGER_HANDLER,
     TRIGGER_HOUR,
     LABEL_HIERARCHY_SEPARATOR,
+    MS_PER_DAY,
   };
 }

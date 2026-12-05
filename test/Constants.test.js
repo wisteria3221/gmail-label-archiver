@@ -21,6 +21,7 @@ test('Constants: numeric caps have exact values', () => {
   assert.equal(C.ARCHIVE_BATCH_SIZE, 100);
   assert.equal(C.ARCHIVE_SEARCH_LIMIT, 500);
   assert.equal(C.ARCHIVE_SCAN_LIMIT_PER_RULE, 1000);
+  assert.equal(C.MS_PER_DAY, 86400000);
 });
 
 test('Constants: caps respect GmailApp API limits', () => {

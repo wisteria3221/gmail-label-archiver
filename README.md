@@ -146,17 +146,7 @@ npm test   # node --test で純粋ロジックの単体テストを実行
 
 ### プロジェクト構成
 
-| パス | 役割 |
-|---|---|
-| [src/Constants.js](src/Constants.js) | 共有定数（Script Property キー、ヘッダ名、`状態` 列の文言、各種上限、トリガー設定） |
-| [src/Logging.js](src/Logging.js) | ログ出力の共通ヘルパ（`logLine_` は `console.log` のみ、`errorMessage_`） |
-| [src/Config.js](src/Config.js) | 設定シートの読取（新旧両形式）・行の分類とバリデーション・親ラベルの展開（ConfigService） |
-| [src/Archiver.js](src/Archiver.js) | ルール単位の対象抽出・権威的判定・バッチアーカイブ（ArchiveService） |
-| [src/SheetSync.js](src/SheetSync.js) | 旧形式シートの移行とラベル一覧の同期（同期計画の作成とシートへの書き込み、SheetSyncService） |
-| [src/RuleRunner.js](src/RuleRunner.js) | 実行全体の処理上限をルールへ公平配分しながら各ルールを処理し、実行サマリを組み立てる（純粋ロジック） |
-| [src/Main.js](src/Main.js) | エントリポイント（`archiveLabeledThreads` / `syncLabels`）・オーケストレーション・トリガー管理 |
-| [src/appsscript.json](src/appsscript.json) | GAS マニフェスト（タイムゾーン・ランタイム・OAuth スコープ） |
-| [test/](test/) | 各サービスの単体テストと、移行から日次実行までを通した結合テスト（`Integration.test.js`） |
+`src/` が GAS 本体、`test/` が `node --test` のテスト、`docs/` が運用手順です。ファイル単位の責務・レイヤ構成・規約は [.kiro/steering/structure.md](.kiro/steering/structure.md) を参照してください。
 
 > GAS ランタイムでは `src/*.js` が 1 つのグローバルスコープに連結されるため、各ファイルの top-level 関数はそのままグローバル公開されます。各ファイル末尾の `module.exports` ガードは、Node のテストランナーから `require()` できるようにするためのもので、GAS では評価されません。
 
